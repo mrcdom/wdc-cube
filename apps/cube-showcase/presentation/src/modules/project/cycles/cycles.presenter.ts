@@ -4,6 +4,7 @@ import type { Cycle, Id } from '../../../domain'
 import { ShowcaseService } from '../../../services'
 import { IssuesKeys } from '../issues/issues.key'
 import type { RootPresenter } from '../../root.presenter'
+import type { ProjectPresenter } from '../project.presenter'
 import { CyclesKeys } from './cycles.key'
 import { CycleCardScope, CyclesScope } from './cycles.scope'
 
@@ -14,6 +15,7 @@ const service = ShowcaseService.INSTANCE
 
 export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
+    private owner?: ProjectPresenter
     // Journaled: a flip changes it, and a flip that fails puts it back (rule 18 of the skill).
     private readonly projectId = Scope.property<Id | undefined>(this.scope, undefined)
 
@@ -26,6 +28,7 @@ export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
 
         if (initialization) {
             this.parentSlot = keys.parentSlot
+            this.owner = keys.owner
             LOG.info('Initialized')
         }
 
@@ -53,10 +56,13 @@ export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
 
     private async load() {
         try {
-            const [cycles, page] = await Promise.all([
+            // Alongside the project's load, so it ends inside this flip too: what it
+            // writes - the sidebar above all - is then this flip's own.
+            const request = Promise.all([
                 service.fetchCycles(this.projectId()!),
                 service.fetchIssues(this.projectId()!, { perPage: 500 })
             ])
+            const [cycles, page] = await (this.owner ? this.owner.alongside(request) : request)
 
             const now = Date.now()
 

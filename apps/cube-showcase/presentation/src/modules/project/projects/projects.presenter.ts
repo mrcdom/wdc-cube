@@ -1,6 +1,6 @@
 import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
 
-import type { Member, Project } from '../../../domain'
+import type { Project } from '../../../domain'
 import { ShowcaseService } from '../../../services'
 import { DashboardKeys } from '../dashboard/dashboard.key'
 import type { RootPresenter } from '../../root.presenter'
@@ -64,9 +64,11 @@ export class ProjectsPresenter extends CubePresenter<RootPresenter, ProjectsScop
         this.scope.error = undefined
 
         try {
-            // The people are already on their way down from `project`, so this
-            // joins that request rather than making a second one.
-            const [projects, members] = await Promise.all([service.fetchProjects(), this.members()])
+            // Alongside the project's load, which brings the people: joined rather
+            // than asked for a second time.
+            const request = service.fetchProjects()
+            const projects = await (this.owner ? this.owner.alongside(request) : request)
+            const members = this.owner?.members ?? []
             const leadName = new Map(members.map((member) => [member.id, member.name]))
 
             this.scope.projects = projects.map((project) => this.buildCard(project, leadName.get(project.leadId) ?? ''))
@@ -75,11 +77,6 @@ export class ProjectsPresenter extends CubePresenter<RootPresenter, ProjectsScop
         } finally {
             this.scope.loading = false
         }
-    }
-
-    private async members(): Promise<Member[]> {
-        await this.owner?.whenLoaded()
-        return this.owner?.members ?? []
     }
 
     private buildCard(project: Project, leadName: string): ProjectCardScope {

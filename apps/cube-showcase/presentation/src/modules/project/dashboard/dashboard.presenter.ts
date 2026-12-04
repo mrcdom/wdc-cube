@@ -91,16 +91,10 @@ export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardSc
 
     private async load() {
         try {
-            const [, page] = await Promise.all([
-                // The project and its people are already in flight, asked for by
-                // the place this one stands inside. Joining that request here
-                // rather than waiting for it above is what keeps it alongside
-                // this one instead of in front of it.
-                this.owner?.whenLoaded(),
-                // Everything, because these are figures about the project and not
-                // about a page of it.
-                service.fetchIssues(this.projectId()!, { perPage: 1000 })
-            ])
+            // Everything, because these are figures about the project and not about
+            // a page of it. Alongside the project's load, which is already in flight.
+            const request = service.fetchIssues(this.projectId()!, { perPage: 1000 })
+            const page = await (this.owner ? this.owner.alongside(request) : request)
 
             this.scope.projectName = this.owner?.project?.name ?? ''
             this.build(page.items, this.owner?.members ?? [])

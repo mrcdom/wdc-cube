@@ -117,13 +117,29 @@ export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope>
     }
 
     /**
-     * Resolves when the record and the people are in hand.
-     *
-     * A screen joins this to its own request rather than waiting for it first,
-     * which is what keeps the two in flight together.
+     * Resolves when the record and the people are in hand. Never rejects: a failed
+     * load is reported, and the screens go on with what they have.
      */
     public whenLoaded(): Promise<void> {
         return this.loading()
+    }
+
+    /**
+     * Waits for a screen's own `request` and for the project's load together, and
+     * settles only once BOTH have: with the request's answer, or with its failure.
+     *
+     * The screens inside the project call this from the flip that brought them, so the
+     * project's load always ends inside that flip, and what it writes - the record, the
+     * sidebar - is the flip's own: put back if the flip fails, kept if it commits. A
+     * `Promise.all` gave up on the first failure and let the load land later, outside
+     * any turn, where a flip failing meanwhile would take its writes back with it.
+     */
+    public async alongside<T>(request: PromiseLike<T>): Promise<T> {
+        const [, answer] = await Promise.allSettled([this.loading(), request])
+        if (answer.status === 'rejected') {
+            throw answer.reason
+        }
+        return answer.value
     }
 
     private async load(projectId?: Id) {

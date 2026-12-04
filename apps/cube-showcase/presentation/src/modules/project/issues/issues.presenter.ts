@@ -239,13 +239,10 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
         this.scope.error = undefined
 
         try {
-            const [, page] = await Promise.all([
-                // The people name the assignees on every row and fill the
-                // assignee filter. They are already in flight, asked for by the
-                // place this one stands inside, so this joins that request.
-                this.owner?.whenLoaded(),
-                service.fetchIssues(target.projectId!, query)
-            ])
+            // Alongside the project's load: the people it brings name the assignees
+            // on every row and fill the assignee filter.
+            const request = service.fetchIssues(target.projectId!, query)
+            const page = await (this.owner ? this.owner.alongside(request) : request)
 
             if (token !== this.pending) {
                 return
