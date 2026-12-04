@@ -49,7 +49,8 @@ private.
 
 ## Requirements
 
-- **Node** 20.19+ or 22.12+ (required by Vite 7)
+- **Node** 20.19+ or 22.12+ (required by Vite 7); the SolidJS 2 renderers ask for
+  22.12+
 - **pnpm** — the version is pinned in `packageManager`, so `corepack enable pnpm`
   is enough; no global install needed.
 

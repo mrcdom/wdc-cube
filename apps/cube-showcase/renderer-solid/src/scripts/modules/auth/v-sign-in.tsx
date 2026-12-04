@@ -1,4 +1,5 @@
-import { For, Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { SignInScope } from 'wdc-cube-showcase-presentation/auth'
 
@@ -27,7 +28,7 @@ export function SignInView(props: ViewProps<SignInScope>): JSX.Element {
                     <For each={props.scope.suggestions}>
                         {(name, index) => (
                             <button
-                                classList={{ [Css.person]: true, [Css.personCurrent]: props.scope.name === name }}
+                                class={{ [Css.person]: true, [Css.personCurrent]: props.scope.name === name }}
                                 onClick={() => props.scope.onNameChanged(name)}
                             >
                                 <span

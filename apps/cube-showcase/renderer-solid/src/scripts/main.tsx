@@ -2,8 +2,8 @@
 // its changes, and it has to run before one exists.
 import './instrumentation'
 
-import { onCleanup } from 'solid-js'
-import { render } from 'solid-js/web'
+import { render } from '@solidjs/web'
+import { onSettled } from 'solid-js'
 import { PageHistoryManager } from 'wdc-cube'
 import { bindScope } from 'wdc-cube-solid'
 import { startFakeApi } from 'wdc-cube-showcase-api'
@@ -29,13 +29,21 @@ function App() {
     const presenter = new RootPresenter(new PageHistoryManager(true))
     const probe = undoProbe
     if (probe) {
-        probe.install(presenter, { onReport: (report) => console.warn(probe.format(report)) })
+        probe.install(presenter, {
+            onReport: (report) => console.warn(probe.format(report)),
+            // A request token only counts up: a failed flip leaves it as it is, by rule.
+            ignore: ['IssuesPresenter.pending']
+        })
     }
-    onCleanup(presenter.initialize())
+    // Started once the first pass has settled, and released with the app: the
+    // cleanup `initialize` hands back is what `onSettled` runs on disposal.
+    onSettled(() => presenter.initialize())
 
     // Every other scope is bound by the slot that draws it; the root has no slot
-    // above it, so it is bound here.
-    return <RootView scope={bindScope(presenter.scope)} />
+    // above it, so it is bound here — once, in the body, rather than in the
+    // prop, where it would run again on every read.
+    const scope = bindScope(presenter.scope)
+    return <RootView scope={scope} />
 }
 
 async function boot() {

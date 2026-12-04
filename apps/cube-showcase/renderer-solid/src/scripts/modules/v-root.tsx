@@ -1,5 +1,6 @@
 import { Dialog } from '@kobalte/core/dialog'
-import { For, Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
 import { ViewSlot, type ViewProps } from 'wdc-cube-solid'
 import { RootScope, NavItemScope } from 'wdc-cube-showcase-presentation/root'
 
@@ -115,7 +116,7 @@ function Modals(props: { scope: RootScope }): JSX.Element {
 function SealSwitch(props: { scope: RootScope }): JSX.Element {
     return (
         <button
-            classList={{ [Css.seal]: true, [Css.sealOn]: props.scope.addressSealed }}
+            class={{ [Css.seal]: true, [Css.sealOn]: props.scope.addressSealed }}
             onClick={() => props.scope.onToggleAddressSealed()}
             title="Encrypt the query string in the address bar. The key is in the page, so this is obfuscation, not secrecy."
         >
@@ -128,7 +129,7 @@ function SealSwitch(props: { scope: RootScope }): JSX.Element {
 function NavItem(props: { scope: NavItemScope }): JSX.Element {
     return (
         <button
-            classList={{ [Css.navItem]: true, [Css.navItemCurrent]: props.scope.current }}
+            class={{ [Css.navItem]: true, [Css.navItemCurrent]: props.scope.current }}
             onClick={() => props.scope.onSelect()}
         >
             <Glyph name={props.scope.icon} />
@@ -160,8 +161,8 @@ function ModalLayer(props: {
             }}
         >
             <Dialog.Portal>
-                <Dialog.Overlay classList={{ [Css.overlay]: true, [props.class ?? '']: !!props.class }} />
-                <div classList={{ [Css.layer]: true, [props.class ?? '']: !!props.class }}>
+                <Dialog.Overlay class={[Css.overlay, props.class]} />
+                <div class={[Css.layer, props.class]}>
                     <Dialog.Content
                         class={Css.surface}
                         onOpenAutoFocus={() => (openedFrom = document.activeElement)}

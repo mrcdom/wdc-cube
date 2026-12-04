@@ -15,6 +15,31 @@ Everything above that line — places, intents, presenters, scopes, actions,
 services — comes from [`wdc-cube`](https://github.com/mrcdom/wdc-cube/tree/master/libs/cube#readme) and is shared with any
 other view technology.
 
+## Which SolidJS
+
+SolidJS 2: `solid-js` 2.x is the peer dependency, and the package imports
+nothing else — no renderer, so `@solidjs/web` is the application's choice and
+not this package's. Solid 1.9 is served by `wdc-cube-solid` 1.5.x; one package
+for both was weighed and dropped, because the two disagree on more than names:
+when a write becomes visible, where JSX types live, how an effect is written,
+and which writes are allowed at all. Covering both would have meant two test
+suites and a type surface written for neither.
+
+What Solid 2 changed, as seen from a scope:
+
+- **A field reads back what was written, at once.** Solid 2 holds a signal's new
+  value until its next flush — `setX(1); x()` still answers the old one. A
+  presenter assigns a field and reads it on the next line, so the value stays
+  where the framework keeps it and the signal behind the field carries no value
+  at all, only the news that the field moved.
+- **The DOM follows on Solid's flush**, at the end of the microtask, rather than
+  inside the write. Nothing in an application notices; a test that writes and
+  then asserts on the DOM calls `flush()` from `solid-js` in between.
+- **A presenter may write from anywhere.** Solid 2 refuses a signal write made
+  while a component body or a computation runs, unless the signal allows it.
+  Scope fields allow it: a presenter does not know where Solid stands when it
+  fills a scope, and should not have to.
+
 ## What your tsconfig needs
 
 Two settings, and they carry different weight.
@@ -81,7 +106,7 @@ throws rather than leaving half an application reactive.
 ```tsx
 export function ItemView(props: ViewProps<ItemScope>): JSX.Element {
     return (
-        <li classList={{ [Css.completed]: props.scope.completed }}>
+        <li class={{ [Css.completed]: props.scope.completed }}>
             <label onDblClick={() => props.scope.actions.onEdit()}>{props.scope.title}</label>
         </li>
     )
@@ -92,7 +117,7 @@ ViewFactory.register(ItemScope, ItemView)
 
 `props.scope.title` is a plain field read. Because of the instrumentation it is
 also a signal read, so changing the title updates one text node and the
-`classList` above it is not re-examined. No view mentions a signal, imports
+`class` above it is not re-examined. No view mentions a signal, imports
 anything from this package, or knows that the scope it was handed is reactive at
 all — which is the property that makes these views comparable with the React and
 Angular ones written from the same scopes.
@@ -137,7 +162,16 @@ keeps its DOM and whatever state it held.
 the top has no slot above it:
 
 ```tsx
-render(() => <MainView scope={bindScope(presenter.scope)} />, root)
+function App() {
+    const presenter = new RootPresenter(new PageHistoryManager(true))
+    onSettled(() => presenter.initialize())
+
+    // In the body, once: written in the prop, it would run again on every read.
+    const scope = bindScope(presenter.scope)
+    return <MainView scope={scope} />
+}
+
+render(() => <App />, root) // `render` from `@solidjs/web`
 ```
 
 ## The instrumentation is global

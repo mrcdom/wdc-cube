@@ -1,5 +1,6 @@
 import { DropdownMenu } from '@kobalte/core/dropdown-menu'
-import { For, Match, Show, Switch, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For, Match, Show, Switch } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { STATE_LABELS, type IssuePriority, type IssueState } from 'wdc-cube-showcase-presentation/domain'
 import { BoardColumnScope, FilterScope, IssueRowScope, IssuesScope } from 'wdc-cube-showcase-presentation/issues'
@@ -62,19 +63,19 @@ function Toolbar(props: { scope: IssuesScope }): JSX.Element {
 
             <div class={Css.viewSwitch}>
                 <button
-                    classList={{ [Css.viewButton]: true, [Css.viewButtonCurrent]: props.scope.view === 'list' }}
+                    class={{ [Css.viewButton]: true, [Css.viewButtonCurrent]: props.scope.view === 'list' }}
                     onClick={() => props.scope.onShowList()}
                 >
                     <Glyph name="list" /> List
                 </button>
                 <button
-                    classList={{ [Css.viewButton]: true, [Css.viewButtonCurrent]: props.scope.view === 'board' }}
+                    class={{ [Css.viewButton]: true, [Css.viewButtonCurrent]: props.scope.view === 'board' }}
                     onClick={() => props.scope.onShowBoard()}
                 >
                     <Glyph name="board" /> Board
                 </button>
                 <button
-                    classList={{ [Css.viewButton]: true, [Css.viewButtonCurrent]: props.scope.view === 'table' }}
+                    class={{ [Css.viewButton]: true, [Css.viewButtonCurrent]: props.scope.view === 'table' }}
                     onClick={() => props.scope.onShowTable()}
                 >
                     <Glyph name="table" /> Table
@@ -113,7 +114,7 @@ function Toolbar(props: { scope: IssuesScope }): JSX.Element {
 function FilterMenu(props: { scope: FilterScope }): JSX.Element {
     return (
         <DropdownMenu>
-            <DropdownMenu.Trigger classList={{ [Css.chip]: true, [Css.chipActive]: props.scope.active }}>
+            <DropdownMenu.Trigger class={{ [Css.chip]: true, [Css.chipActive]: props.scope.active }}>
                 {props.scope.summary}
                 <Glyph name="chevron" />
             </DropdownMenu.Trigger>
@@ -122,7 +123,7 @@ function FilterMenu(props: { scope: FilterScope }): JSX.Element {
                     <For each={props.scope.options}>
                         {(option) => (
                             <DropdownMenu.Item
-                                classList={{ [Css.menuItem]: true, [Css.menuItemCurrent]: option.current }}
+                                class={{ [Css.menuItem]: true, [Css.menuItemCurrent]: option.current }}
                                 onSelect={() => option.onSelect()}
                             >
                                 {option.label}
@@ -176,10 +177,7 @@ function Column(props: { scope: BoardColumnScope }): JSX.Element {
     const drop = useDropColumn((issueId) => props.scope.onReceive(issueId))
 
     return (
-        <section
-            ref={(element) => drop.attach(element)}
-            classList={{ [Css.column]: true, [Css.columnOver]: drop.over() }}
-        >
+        <section ref={(element) => drop.attach(element)} class={{ [Css.column]: true, [Css.columnOver]: drop.over() }}>
             <header class={Css.columnHead}>
                 <span class={Css.stateDot} style={{ background: stateColour(props.scope.state) }} />
                 {props.scope.label}
@@ -199,7 +197,7 @@ function Card(props: { scope: IssueRowScope }): JSX.Element {
     return (
         <button
             ref={(element) => drag.attach(element)}
-            classList={{
+            class={{
                 [Css.card]: true,
                 [Css.cardDragging]: drag.dragging(),
                 [Css.cardMoving]: props.scope.moving
@@ -254,7 +252,7 @@ function Avatar(props: { scope: IssueRowScope }): JSX.Element {
     return (
         <Show
             when={props.scope.assigneeInitials}
-            fallback={<span classList={{ [Css.avatar]: true, [Css.avatarEmpty]: true }} aria-hidden="true" />}
+            fallback={<span class={[Css.avatar, Css.avatarEmpty]} aria-hidden="true" />}
         >
             <span
                 class={Css.avatar}

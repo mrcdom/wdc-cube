@@ -1,4 +1,4 @@
-import { type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
 import type { ViewProps } from 'wdc-cube-solid'
 import { ClockScope } from 'wdc-cube-tutorial-presentation/todo-mvc'
 

@@ -48,6 +48,13 @@ export type UndoProbeOptions = {
     mode?: 'collect' | 'throw'
     /** Called with every report, in either mode. */
     onReport?: (report: UndoReport) => void
+    /**
+     * Paths a failed flip is allowed to leave changed, as reported
+     * (`IssuesPresenter.pending`), and everything below them. For what by rule never
+     * comes back: a request token only counts up, and a token brought back would be
+     * handed out twice. Say which, here, rather than loosening the probe for all.
+     */
+    ignore?: readonly string[]
     /** How deep to look below a presenter. Defaults to 12. */
     maxDepth?: number
     /** How many differences one report lists before summarising the rest. Defaults to 40. */
@@ -345,6 +352,18 @@ export class UndoProbe {
                 after: is?.value ?? 'undefined'
             })
         }
+
+        const ignore = this.options.ignore ?? []
+        const kept = findings.filter(
+            (finding) =>
+                !ignore.some(
+                    (path) =>
+                        finding.path === path ||
+                        (finding.path.startsWith(path) && '.[{'.includes(finding.path[path.length]))
+                )
+        )
+        findings.length = 0
+        findings.push(...kept)
 
         findings.sort((a, b) => a.path.localeCompare(b.path))
 

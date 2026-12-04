@@ -320,20 +320,23 @@ createRoot(document.getElementById('root')!).render(<ViewSlot scope={new DemoSco
         bundled({
             name: 'solid',
             plugin: {
-                module: 'vite-plugin-solid',
-                tsconfig: { jsx: 'preserve', jsxImportSource: 'solid-js' }
+                module: '@solidjs/vite-plugin',
+                tsconfig: { jsx: 'preserve', jsxImportSource: '@solidjs/web' }
             },
             deps: [
                 tarballs['wdc-cube'],
                 tarballs['wdc-cube-solid'],
                 ...peersOf('wdc-cube-solid'),
+                // The renderer is the application's, not the binding's: the
+                // package imports `solid-js` alone.
+                '@solidjs/web@^2.0.4',
                 'vite@^8.0.0',
-                'vite-plugin-solid@^2.11.0',
+                '@solidjs/vite-plugin@^3.0.1',
                 'typescript@^6.0.0'
             ],
             files: {
                 'src/main.tsx': `
-import { render } from 'solid-js/web'
+import { render } from '@solidjs/web'
 import { Scope, Observable, observe } from 'wdc-cube'
 import { useSolidScopes, ViewFactory, ViewSlot } from 'wdc-cube-solid'
 

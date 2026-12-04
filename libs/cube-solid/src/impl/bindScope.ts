@@ -6,8 +6,10 @@
  * Source: https://github.com/mrcdom/wdc-cube
  */
 
-import { batch, createSignal, onCleanup } from 'solid-js'
+import { onCleanup } from 'solid-js'
 import { NOOP_VOID, ObservableArray, type Scope } from 'wdc-cube'
+
+import { createTrigger } from './instrumentation.js'
 
 /** Marks a scope whose lists have already been backed by signals. */
 const BOUND = Symbol('wdc-cube-solid:bound')
@@ -58,15 +60,22 @@ function install(scope: ScopeInternals): Bound {
             continue
         }
 
-        // `equals: false` because the value handed back is the same object every
-        // time; without it nothing downstream would ever see a mutation.
-        const [value, setValue] = createSignal<unknown>(list, { equals: false })
+        // The list stays where it is and the signal only says it moved, for the
+        // same reason a field does: Solid 2 shows a write to a read only after
+        // the next flush, and whoever replaced the list expects to read back the
+        // one just put there.
+        let current: unknown = list
+        const trigger = createTrigger()
         Object.defineProperty(scope, key, {
             configurable: true,
             enumerable: true,
-            get: value,
+            get: () => {
+                trigger.track()
+                return current
+            },
             set: (next: unknown) => {
-                setValue(() => next)
+                current = next
+                trigger.wake()
             }
         })
 
@@ -80,13 +89,14 @@ function install(scope: ScopeInternals): Bound {
         lists.push(() => {
             if (!same(snapshot, list)) {
                 snapshot = [...list]
-                setValue(() => list)
+                trigger.wake()
             }
         })
     }
 
-    // One Cube update, one Solid flush, however many lists moved inside it.
-    const bound: Bound = { refresh: () => batch(() => lists.forEach((run) => run())) }
+    // One Cube update, one Solid flush, however many lists moved inside it:
+    // Solid 2 holds every write until the microtask ends, with no `batch` asked.
+    const bound: Bound = { refresh: () => lists.forEach((run) => run()) }
 
     Object.defineProperty(scope, BOUND, { value: bound, enumerable: false })
     return bound

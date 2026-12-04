@@ -1,4 +1,5 @@
-import { For, Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { ProjectCardScope, ProjectsScope } from 'wdc-cube-showcase-presentation/projects'
 

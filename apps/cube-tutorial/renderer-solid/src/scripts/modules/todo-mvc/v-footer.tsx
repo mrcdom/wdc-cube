@@ -1,4 +1,5 @@
-import { For, Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { FooterScope, ShowingOptions } from 'wdc-cube-tutorial-presentation/todo-mvc'
 
@@ -27,7 +28,7 @@ export function FooterView(props: ViewProps<FooterScope>): JSX.Element {
                     {(filter) => (
                         <li>
                             <a
-                                classList={{ [Css.selected]: props.scope.showing === filter.showing }}
+                                class={{ [Css.selected]: props.scope.showing === filter.showing }}
                                 onClick={filter.select}
                             >
                                 {filter.label}

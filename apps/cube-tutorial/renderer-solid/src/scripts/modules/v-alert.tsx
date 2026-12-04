@@ -1,6 +1,6 @@
 import { Button } from '@kobalte/core/button'
 import { Dialog } from '@kobalte/core/dialog'
-import { type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
 import type { AlertSeverity } from 'wdc-cube'
 import type { ViewProps } from 'wdc-cube-solid'
 import { AlertScope } from 'wdc-cube-tutorial-presentation/root'
@@ -30,7 +30,7 @@ export function AlertView(props: ViewProps<AlertScope>): JSX.Element {
     return (
         // The severity is one colour, set here and read by everything it tints,
         // rather than four rules that have to be kept in step.
-        <div classList={{ [Css.alert]: true, [severity().colour]: true }}>
+        <div class={[Css.alert, severity().colour]}>
             {/* Title and Description rather than h2 and p: the dialog around
                 this points its `aria-labelledby` and `aria-describedby` at
                 whatever fills them, and it is the dialog that has to say so. */}

@@ -32,15 +32,24 @@ function aShell() {
     return scope
 }
 
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 /**
- * Waits for Kobalte to finish moving the focus.
+ * Waits for Kobalte to finish moving the focus, and to take a closed layer out.
  *
- * Not the renderer: a signal write has already reached the DOM by the time it
- * returns. Kobalte defers focus by a task, and measuring said so — synchronously
- * after opening, the focus is still on whatever it was, which made an earlier
- * version of the restore test below pass without the focus ever having moved.
+ * Not the renderer: `act` flushes, so a signal write has reached the DOM by the
+ * time it returns. Kobalte 2 moves the focus in an animation frame, gives it back
+ * two frames after closing, and removes a closed layer a task later, once its
+ * exit has played. Measuring said so — synchronously after opening, the focus is
+ * still on whatever it was, which made an earlier version of the restore test
+ * below pass without the focus ever having moved.
  */
-const focusSettled = () => new Promise((resolve) => setTimeout(resolve, 0))
+const focusSettled = async () => {
+    await nextFrame()
+    await nextFrame()
+    await nextTask()
+}
 
 /** A control on the page, focused, standing in for whatever the reader clicked. */
 function somethingFocused() {
@@ -52,7 +61,7 @@ function somethingFocused() {
 }
 
 describe('RootView', () => {
-    it('opens a layer when the scope is given a dialog, and closes it when it is taken away', () => {
+    it('opens a layer when the scope is given a dialog, and closes it when it is taken away', async () => {
         const scope = aShell()
         ui = new Rendered().render(() => <RootView scope={scope} />)
 
@@ -62,6 +71,7 @@ describe('RootView', () => {
         expect(document.querySelector('[role=dialog]')).not.toBeNull()
 
         ui.act(() => (scope.dialog = undefined))
+        await focusSettled()
         expect(document.querySelector('[role=dialog]')).toBeNull()
     })
 

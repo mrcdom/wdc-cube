@@ -306,8 +306,11 @@ export function OrdersView(props: ViewProps<OrdersScope>): JSX.Element {
 
 `useSolidScopes()` must run **before any scope exists** (import an
 `instrumentation.ts` as the first line of `main.tsx`); calling it later throws. The root is
-wired by hand: `<RootView scope={bindScope(presenter.scope)} />`. `ObservableArray` needs
-a spread in `<For each={[...props.scope.items]}>`.
+wired by hand: `const scope = bindScope(presenter.scope)` in the root component's body, then
+`<RootView scope={scope} />`. `ObservableArray` needs a spread in
+`<For each={[...props.scope.items]}>`. `wdc-cube-solid` 1.6+ is for SolidJS 2 (1.5.x for
+Solid 1.9): a field reads back at once, the DOM follows on Solid's flush, so a view test calls
+`flush()` from `solid-js` before asserting.
 
 **React** (`wdc-cube-react`): the view is a class over `FCClass`, exported with
 `classToFComponent`. Handlers stay stable without `useCallback`.

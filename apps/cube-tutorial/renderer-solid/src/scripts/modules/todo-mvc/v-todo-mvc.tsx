@@ -1,4 +1,4 @@
-import { type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
 import { ViewSlot, type ViewProps } from 'wdc-cube-solid'
 import { TodoMvcScope } from 'wdc-cube-tutorial-presentation/todo-mvc'
 

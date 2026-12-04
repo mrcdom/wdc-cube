@@ -1,6 +1,7 @@
 import { DropdownMenu } from '@kobalte/core/dropdown-menu'
 import { Dialog } from '@kobalte/core/dialog'
-import { For, Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { ISSUE_PRIORITIES, ISSUE_STATES, PRIORITY_LABELS, STATE_LABELS } from 'wdc-cube-showcase-presentation/domain'
 import { IssueDetailScope } from 'wdc-cube-showcase-presentation/issues'

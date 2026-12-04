@@ -141,6 +141,16 @@ export class ApplicationPresenter<S extends Scope> extends Application implement
         try {
             await this.applyParameters(intent.redirect(this.rootPlace), true, true)
 
+            // Read again, now: the root's initialization may have taken a while - a
+            // session to fetch - and the reader may have moved meanwhile, or the root
+            // itself may already have gone there. Travelling to the address read before
+            // it made a second flip, to a place nobody was asking for any more.
+            const location = this.historyManager.location
+            if (this.hasNavigated && location === this.currentLocation()) {
+                return
+            }
+            intent = this.newIntentFromString(location)
+
             if (intent.place !== this.rootPlace) {
                 intent.attributes.clear()
                 await this.flipToIntent(intent)

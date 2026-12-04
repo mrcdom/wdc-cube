@@ -1,6 +1,6 @@
 import { Button } from '@kobalte/core/button'
 import { Dialog } from '@kobalte/core/dialog'
-import { type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
 import { ViewSlot, type ViewProps } from 'wdc-cube-solid'
 import { RootScope } from 'wdc-cube-tutorial-presentation/root'
 
@@ -88,8 +88,8 @@ function ModalLayer(props: {
             }}
         >
             <Dialog.Portal>
-                <Dialog.Overlay classList={{ [Css.modalOverlay]: true, [props.class ?? '']: !!props.class }} />
-                <div classList={{ [Css.modalLayer]: true, [props.class ?? '']: !!props.class }}>
+                <Dialog.Overlay class={[Css.modalOverlay, props.class]} />
+                <div class={[Css.modalLayer, props.class]}>
                     <Dialog.Content
                         class={Css.modalSurface}
                         onOpenAutoFocus={() => (openedFrom = document.activeElement)}

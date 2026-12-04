@@ -10,6 +10,7 @@ import {
 } from '../../../../domain'
 import { ShowcaseService } from '../../../../services'
 import type { RootPresenter } from '../../../root.presenter'
+import type { ProjectPresenter } from '../../project.presenter'
 import { IssueDetailKeys } from './issue-detail.key'
 import { IssueDetailScope } from './issue-detail.scope'
 import { IssuesKeys } from '../issues.key'
@@ -30,6 +31,8 @@ const service = ShowcaseService.INSTANCE
 export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDetailScope> {
     private dialogSlot: ScopeSlot = NOOP_VOID
     private previousIntent?: FlipIntent
+    /** The project this issue stands in, which knows the people an issue is assigned to. */
+    private owner?: ProjectPresenter
     // Journaled: a flip changes it, and a flip that fails puts it back (rule 18 of the skill).
     private readonly issue = Scope.property<Issue | undefined>(this.scope, undefined)
     /** The issue the address names, which is the one on show or on its way. */
@@ -52,6 +55,7 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
             }
 
             this.dialogSlot = keys.dialogSlot
+            this.owner = keys.owner
 
             this.scope.onClose = this.action(this.onClose)
             this.scope.onChangeState = this.action(this.onChangeState) as unknown as (value: string) => void
@@ -131,6 +135,10 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
         this.scope.state = issue.state
         this.scope.priority = issue.priority
         this.scope.labels = issue.labels
+        // The list names the assignee from the project's people, and so does this: the
+        // issue only carries the id. Left out, the dialog said nobody was assigned to an
+        // issue the row behind it showed as someone's.
+        this.scope.assigneeName = this.owner?.members.find((member) => member.id === issue.assigneeId)?.name
         this.scope.updatedAt = issue.updatedAt
         this.scope.loading = false
         this.scope.error = undefined

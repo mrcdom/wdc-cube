@@ -377,7 +377,63 @@ class PickyPresenter extends CubePresenter<KickApp, Scope> {
     KickPlaces.TARGET = Place.create('target', PickyPresenter)
 }
 
+/** A root whose initialization waits, as one fetching a session does. */
+class SlowKickApp extends KickApp {
+    public gate?: Promise<void>
+    public selfFlip = false
+
+    public override async applyParameters(intent: FlipIntent, initialization: boolean): Promise<boolean> {
+        if (initialization) {
+            await this.gate
+            if (this.selfFlip) {
+                const target = this.newIntentFromString(this.historyManager.location)
+                if (target.toString() !== intent.toString()) {
+                    await this.flipToIntent(target)
+                    return false
+                }
+            }
+        }
+        return true
+    }
+}
+
 describe('ApplicationPresenter.kickStart', () => {
+    it('goes where the reader moved while the root was still starting', async () => {
+        const app = new SlowKickApp('target')
+        const gate = deferred()
+        app.gate = gate.promise
+        const history = app.historyManager as MemoryHistory
+
+        const starting = app.kickStart(KickPlaces.SAFE)
+        await until(() => false, 2)
+        history.navigate('safe')
+        gate.resolve()
+        await starting
+        await until(() => false, 5)
+
+        expect(app.lastPlace).toBe(KickPlaces.SAFE)
+        expect(history.published).toEqual(['safe'])
+    })
+
+    it('does not travel again where a root that went there itself already is', async () => {
+        const app = new SlowKickApp('target')
+        app.selfFlip = true
+        const gate = deferred()
+        app.gate = gate.promise
+        const history = app.historyManager as MemoryHistory
+
+        const starting = app.kickStart(KickPlaces.SAFE)
+        await until(() => false, 2)
+        history.navigate('safe')
+        gate.resolve()
+        await starting
+        await until(() => false, 5)
+
+        expect(app.lastPlace).toBe(KickPlaces.SAFE)
+        // One flip: before, the address read at the start made a second one, to target
+        expect(history.published).toEqual(['safe'])
+    })
+
     it('opens the safe place without the parameters that broke the address', async () => {
         const app = new KickApp('target?bad=1')
 

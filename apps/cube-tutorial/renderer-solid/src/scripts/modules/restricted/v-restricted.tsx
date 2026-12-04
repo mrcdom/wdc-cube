@@ -1,4 +1,5 @@
-import { Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { Show } from 'solid-js'
 import { ViewSlot, type ViewProps } from 'wdc-cube-solid'
 import { RestrictedScope } from 'wdc-cube-tutorial-presentation/restricted'
 

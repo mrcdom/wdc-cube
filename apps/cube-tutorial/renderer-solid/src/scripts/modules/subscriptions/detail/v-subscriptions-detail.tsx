@@ -1,7 +1,7 @@
 import { Button } from '@kobalte/core/button'
 import { Dialog } from '@kobalte/core/dialog'
 import { TextField } from '@kobalte/core/text-field'
-import { type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
 import type { ViewProps } from 'wdc-cube-solid'
 import { SubscriptionsDetailScope } from 'wdc-cube-tutorial-presentation/subscriptions'
 

@@ -1,4 +1,4 @@
-import { createEffect, createRoot } from 'solid-js'
+import { createEffect, createRoot, flush } from 'solid-js'
 import {
     Application,
     CubePresenter,
@@ -25,14 +25,43 @@ class PersonScope extends Scope {
 }
 
 @Observable
+class HandlerScope extends Scope {
+    @observe() onPick?: () => string
+}
+
+@Observable
 class ListScope extends Scope {
     @observe() title = 'todos'
     readonly items = new ObservableArray<PersonScope>(this)
 }
 
-/** Runs `body` in a reactive owner, as a view's lifetime would. */
+/**
+ * Runs `body` in a reactive owner, as a view's lifetime would, and lets the
+ * effects it created take their first run.
+ */
 function inRoot(body: () => void): void {
     createRoot(() => body())
+    flush()
+}
+
+/**
+ * Watches an expression the way a view does: `read` is what subscribes, and
+ * `seen` hears every value it produces, the first one included. What `seen`
+ * returns is dropped: Solid 2 reads an effect's return as its cleanup.
+ */
+function watch<T>(read: () => T, seen: (value: T) => unknown): void {
+    createEffect(read, (value) => {
+        seen(value)
+    })
+}
+
+/**
+ * Applies a change and lets Solid deliver it. Solid 2 holds writes until the
+ * microtask ends; a view never notices, a synchronous assertion would.
+ */
+function settle(change: () => void): void {
+    change()
+    flush()
 }
 
 describe('the instrumentation', () => {
@@ -42,24 +71,30 @@ describe('the instrumentation', () => {
         const seen = { name: '', age: 0 }
 
         inRoot(() => {
-            createEffect(() => {
-                seen.name = scope.name
-                runs.name++
-            })
-            createEffect(() => {
-                seen.age = scope.age
-                runs.age++
-            })
+            watch(
+                () => scope.name,
+                (name) => {
+                    seen.name = name
+                    runs.name++
+                }
+            )
+            watch(
+                () => scope.age,
+                (age) => {
+                    seen.age = age
+                    runs.age++
+                }
+            )
         })
 
         expect(runs).toEqual({ name: 1, age: 1 })
 
-        scope.name = 'bruno'
+        settle(() => (scope.name = 'bruno'))
         // The whole claim: one field moved, one expression re-ran. A signal per
         // scope would have made both of these 2.
         expect(runs).toEqual({ name: 2, age: 1 })
 
-        scope.age = 31
+        settle(() => (scope.age = 31))
         expect(runs).toEqual({ name: 2, age: 2 })
         expect(seen).toEqual({ name: 'bruno', age: 31 })
     })
@@ -69,10 +104,69 @@ describe('the instrumentation', () => {
         let seen = ''
 
         // No bindScope here. Instrumentation happened when the class was built.
-        inRoot(() => createEffect(() => (seen = scope.name)))
+        inRoot(() =>
+            watch(
+                () => scope.name,
+                (name) => (seen = name)
+            )
+        )
 
-        scope.name = 'bruno'
+        settle(() => (scope.name = 'bruno'))
         expect(seen).toBe('bruno')
+    })
+
+    it('reads back a write at once, before Solid has flushed it', () => {
+        const scope = new PersonScope()
+        let seen = ''
+        inRoot(() =>
+            watch(
+                () => scope.name,
+                (name) => (seen = name)
+            )
+        )
+
+        // A presenter assigns and reads back on the next line. Solid 2 holds a
+        // signal's new value until the flush; the field does not wait for it.
+        scope.name = 'bruno'
+        expect(scope.name).toBe('bruno')
+        expect(seen).toBe('ana')
+
+        flush()
+        expect(seen).toBe('bruno')
+    })
+
+    it('keeps a function stored in a field a value, not a computation', () => {
+        const scope = new HandlerScope()
+        const handler = () => 'handled'
+        let seen: unknown
+
+        inRoot(() =>
+            watch(
+                () => scope.onPick,
+                (value) => (seen = value)
+            )
+        )
+
+        settle(() => (scope.onPick = handler))
+        expect(scope.onPick).toBe(handler)
+        expect(seen).toBe(handler)
+    })
+
+    it('takes a write made while a component body runs', () => {
+        const scope = new PersonScope()
+        let seen = ''
+
+        // Solid 2 refuses writes under an owner unless the signal says it may:
+        // a presenter filling a scope from wherever it was called must not throw.
+        inRoot(() => {
+            watch(
+                () => scope.name,
+                (name) => (seen = name)
+            )
+            scope.name = 'carla'
+        })
+
+        expect(seen).toBe('carla')
     })
 
     it('does not re-run when a field is assigned the value it already had', () => {
@@ -81,13 +175,16 @@ describe('the instrumentation', () => {
 
         let seen = ''
         inRoot(() =>
-            createEffect(() => {
-                seen = scope.name
-                runs++
-            })
+            watch(
+                () => scope.name,
+                (name) => {
+                    seen = name
+                    runs++
+                }
+            )
         )
 
-        scope.name = 'ana'
+        settle(() => (scope.name = 'ana'))
         expect(runs).toBe(1)
         expect(seen).toBe('ana')
     })
@@ -113,17 +210,23 @@ describe('the instrumentation', () => {
         const seen = { one: '', other: '' }
 
         inRoot(() => {
-            createEffect(() => {
-                seen.one = one.name
-                runs.one++
-            })
-            createEffect(() => {
-                seen.other = other.name
-                runs.other++
-            })
+            watch(
+                () => one.name,
+                (name) => {
+                    seen.one = name
+                    runs.one++
+                }
+            )
+            watch(
+                () => other.name,
+                (name) => {
+                    seen.other = name
+                    runs.other++
+                }
+            )
         })
 
-        one.name = 'bruno'
+        settle(() => (one.name = 'bruno'))
         expect(runs).toEqual({ one: 2, other: 1 })
         expect(seen).toEqual({ one: 'bruno', other: 'ana' })
     })
@@ -141,14 +244,20 @@ describe('bindScope', () => {
 
         inRoot(() => {
             bindScope(scope)
-            createEffect(() => {
-                seen.items = scope.items.length
-                runs.items++
-            })
-            createEffect(() => {
-                seen.title = scope.title
-                runs.title++
-            })
+            watch(
+                () => scope.items.length,
+                (length) => {
+                    seen.items = length
+                    runs.items++
+                }
+            )
+            watch(
+                () => scope.title,
+                (title) => {
+                    seen.title = title
+                    runs.title++
+                }
+            )
         })
 
         expect(runs).toEqual({ items: 1, title: 1 })
@@ -156,14 +265,35 @@ describe('bindScope', () => {
         // ObservableArray reports by calling `scope.update`, which reaches
         // `forceUpdate` through the presenter. There is no presenter here, so
         // the test stands in for one.
-        scope.items.push(new PersonScope())
-        scope.forceUpdate()
+        settle(() => {
+            scope.items.push(new PersonScope())
+            scope.forceUpdate()
+        })
 
         expect(scope.items.length).toBe(1)
         expect(seen.items).toBe(1)
         expect(runs.items).toBe(2)
         // The title did not move, and was left alone.
         expect(runs.title).toBe(1)
+    })
+
+    it('leaves the list alone when the scope moved and the list did not', () => {
+        const scope = new ListScope()
+        let runs = 0
+
+        inRoot(() => {
+            bindScope(scope)
+            watch(
+                () => scope.items,
+                () => runs++
+            )
+        })
+
+        settle(() => {
+            scope.title = 'still todos'
+            scope.forceUpdate()
+        })
+        expect(runs).toBe(1)
     })
 
     it('hands the scope back its own forceUpdate when the view goes away', () => {
@@ -237,7 +367,12 @@ describe('a failed flip', () => {
         const scope = (app.getPresenter(FlipPlaces.PAGE) as PagePresenter).scope
 
         const seen: string[] = []
-        inRoot(() => createEffect(() => seen.push(scope.name)))
+        inRoot(() =>
+            watch(
+                () => scope.name,
+                (name) => seen.push(name)
+            )
+        )
 
         await expect(app.flip(FlipPlaces.BROKEN, { params: { name: 'davi' } })).rejects.toThrow('broken')
 

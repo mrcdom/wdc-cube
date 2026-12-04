@@ -1,4 +1,5 @@
-import { createEffect, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { createEffect } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { HeaderScope } from 'wdc-cube-tutorial-presentation/todo-mvc'
 
@@ -14,12 +15,14 @@ export function HeaderView(props: ViewProps<HeaderScope>): JSX.Element {
     // only writes when the presenter is the one changing the value, such as
     // clearing it on Enter. Solid re-runs this when `inputValue` moves and at no
     // other time, so a keystroke never has to race a redraw.
-    createEffect(() => {
-        const wanted = props.scope.inputValue
-        if (field.value !== wanted) {
-            field.value = wanted
+    createEffect(
+        () => props.scope.inputValue,
+        (wanted) => {
+            if (field.value !== wanted) {
+                field.value = wanted
+            }
         }
-    })
+    )
 
     return (
         <header>

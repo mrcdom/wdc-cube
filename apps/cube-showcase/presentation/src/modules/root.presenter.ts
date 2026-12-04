@@ -142,14 +142,12 @@ export class RootPresenter extends ApplicationPresenter<RootScope> {
         if (initialization) {
             await this.initializeState()
 
-            try {
-                const target = this.newIntentFromString(this.historyManager.location)
-                if (target.toString() !== intent.toString()) {
-                    await this.flipToIntent(target)
-                    return false
-                }
-            } catch (caught) {
-                this.unexpected('Navigation from history', caught)
+            // Somewhere deeper is asked for: kickStart travels there once this returns,
+            // reading the address again. Flipping from here as well made two flips, the
+            // second to the address as it was before the session arrived.
+            const target = this.newIntentFromString(this.historyManager.location)
+            if (target.place !== this.rootPlace) {
+                return false
             }
         }
 

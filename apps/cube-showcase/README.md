@@ -55,6 +55,12 @@ answering HTTP is not a rendering concern: a second renderer of this showcase â€
 the point of the repository â€” should be able to have a backend without importing
 the SolidJS project.
 
+`renderer-solid/` runs on SolidJS 2, like the tutorial's, with the workspace's own
+`wdc-cube-solid` and Kobalte 2. Its table is drawn by `@tanstack/table-core`
+through a small adapter of its own, in `v-issues-table.tsx`: `@tanstack/solid-table`
+has no release for Solid 2 yet, and a table that holds no state needs little more
+than being built again when the scope moves.
+
 The API is real HTTP with real latency, answered by a Mock Service Worker instead
 of a server, which is what lets the whole thing deploy as static files. That is
 not decoration. A presenter that awaits a real request has to deal with a reader

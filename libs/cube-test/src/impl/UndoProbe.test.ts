@@ -189,6 +189,17 @@ describe('UndoProbe', () => {
         expect(paths(probe)).toContain('ListPresenter.previousId')
     })
 
+    it('leaves out the paths it is told to ignore', async () => {
+        const app = new ProbeApp()
+        app.trackPrevious = true
+        await openList(app, 'a')
+        const probe = UndoProbe.install(app, { ignore: ['ListPresenter.previousId'] })
+
+        await openList(app, 'b')
+
+        expect(probe.reports).toEqual([])
+    })
+
     it('stops rehearsing once uninstalled', async () => {
         const app = new ProbeApp()
         app.trackPrevious = true
