@@ -5,9 +5,9 @@ import { ShowcaseService } from '../../services'
 import { CyclesKeys } from '../cycles/cycles.key'
 import { DashboardKeys } from '../dashboard/dashboard.key'
 import { IssuesKeys } from '../issues/issues.key'
+import { IssueDetailKeys } from '../issues/issue-detail.key'
 import type { RootPresenter } from '../root.presenter'
 import { ProjectsKeys } from '../projects/projects.key'
-import { Places } from '../RouteConsts'
 import { ProjectKeys } from './project.key'
 import { ProjectScope } from './project.scope'
 
@@ -194,12 +194,12 @@ export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope>
  */
 function sectionOf(place: Place): Section | undefined {
     switch (place) {
-        case Places.dashboard:
+        case DashboardKeys.place:
             return 'dashboard'
-        case Places.issues:
-        case Places.issueDetail:
+        case IssuesKeys.place:
+        case IssueDetailKeys.place:
             return 'issues'
-        case Places.cycles:
+        case CyclesKeys.place:
             return 'cycles'
         default:
             return undefined

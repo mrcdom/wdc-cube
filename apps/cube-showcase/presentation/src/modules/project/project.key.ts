@@ -1,7 +1,20 @@
+import type { RootPresenter } from '../root.presenter'
 import type { Id } from '../../domain'
 import { RootKeys } from '../root.key'
-import { AttrIds, ParamIds, Places } from '../RouteConsts'
 import type { ProjectPresenter } from './project.presenter'
+
+/** Prefix for the names in this file - unique in the application. */
+const PREFIX = 'pj'
+
+/** Parameters: they go into the address. */
+const P = {
+    ProjectId: `${PREFIX}-id`
+} as const
+
+/** Attributes: they travel with the intent and never reach the address. */
+const A = {
+    owner: `${PREFIX}-owner`
+} as const
 
 /**
  * What every place inside a project understands.
@@ -11,18 +24,19 @@ import type { ProjectPresenter } from './project.presenter'
  * being copied into four keys classes that happened to agree on the name.
  */
 export class ProjectKeys extends RootKeys {
-    public override get place() {
-        return Places.project
-    }
+    static readonly place = RootKeys.place.child('project', async (app: RootPresenter) => {
+        const { ProjectPresenter } = await import('./project.presenter')
+        return new ProjectPresenter(app)
+    })
 
     // :: projectId
 
     public get projectId(): Id | undefined {
-        return this._intent.getParameterAsString(ParamIds.ProjectId)
+        return this._intent.getParameterAsString(P.ProjectId)
     }
 
     public set projectId(value: Id | undefined) {
-        this._intent.setParameter(ParamIds.ProjectId, value)
+        this._intent.setParameter(P.ProjectId, value)
     }
 
     // :: owner
@@ -42,10 +56,10 @@ export class ProjectKeys extends RootKeys {
      * still answers with the previous ones.
      */
     public get owner(): ProjectPresenter | undefined {
-        return this._intent.attributes.get(AttrIds.project_owner) as ProjectPresenter | undefined
+        return this._intent.attributes.get(A.owner) as ProjectPresenter | undefined
     }
 
     public set owner(value: ProjectPresenter | undefined) {
-        this._intent.attributes.set(AttrIds.project_owner, value)
+        this._intent.attributes.set(A.owner, value)
     }
 }

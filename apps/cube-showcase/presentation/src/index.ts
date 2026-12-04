@@ -4,6 +4,4 @@
  * names repeat across modules and a single flat barrel could not carry them.
  */
 
-export { AttrIds, ParamIds, Places } from './modules/RouteConsts'
-export { initialize as initializeRoutes } from './modules/Routes'
 export { registerServices, ShowcaseService } from './services'

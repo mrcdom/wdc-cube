@@ -1,8 +1,9 @@
+import type { RootPresenter } from '../root.presenter'
 import { ProjectKeys } from '../project/project.key'
-import { Places } from '../RouteConsts'
 
 export class CyclesKeys extends ProjectKeys {
-    public override get place() {
-        return Places.cycles
-    }
+    static readonly place = ProjectKeys.place.child('cycles', async (app: RootPresenter) => {
+        const { CyclesPresenter } = await import('./cycles.presenter')
+        return new CyclesPresenter(app)
+    })
 }

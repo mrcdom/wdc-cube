@@ -7,7 +7,7 @@ import { render } from 'solid-js/web'
 import { PageHistoryManager } from 'wdc-cube'
 import { bindScope } from 'wdc-cube-solid'
 import { startFakeApi } from 'wdc-cube-showcase-api'
-import { initializeRoutes, registerServices, ShowcaseService } from 'wdc-cube-showcase-presentation'
+import { registerServices, ShowcaseService } from 'wdc-cube-showcase-presentation'
 import { RootPresenter } from 'wdc-cube-showcase-presentation/root'
 
 import { RootView } from './modules'
@@ -38,7 +38,6 @@ async function boot() {
 
     registerServices()
     registerAllViews()
-    initializeRoutes()
 
     const root = document.getElementById('root')
     if (root) {

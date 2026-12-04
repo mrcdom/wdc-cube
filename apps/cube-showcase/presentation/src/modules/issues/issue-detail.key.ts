@@ -1,18 +1,32 @@
+import type { RootPresenter } from '../root.presenter'
 import type { Id, Issue } from '../../domain'
-import { ProjectKeys } from '../project/project.key'
-import { AttrIds, ParamIds, Places } from '../RouteConsts'
+import { IssuesKeys } from './issues.key'
 
-export class IssueDetailKeys extends ProjectKeys {
-    public override get place() {
-        return Places.issueDetail
-    }
+/** Prefix for the names in this file - unique in the application. */
+const PREFIX = 'dt'
+
+/** Parameters: they go into the address. */
+const P = {
+    IssueId: `${PREFIX}-issue`
+} as const
+
+/** Attributes: they travel with the intent and never reach the address. */
+const A = {
+    record: `${PREFIX}-record`
+} as const
+
+export class IssueDetailKeys extends IssuesKeys {
+    static readonly place = IssuesKeys.place.child('detail', async (app: RootPresenter) => {
+        const { IssueDetailPresenter } = await import('./issue-detail.presenter')
+        return new IssueDetailPresenter(app)
+    })
 
     public get issueId(): Id | undefined {
-        return this._intent.getParameterAsString(ParamIds.IssueId)
+        return this._intent.getParameterAsString(P.IssueId)
     }
 
     public set issueId(value: Id | undefined) {
-        this._intent.setParameter(ParamIds.IssueId, value)
+        this._intent.setParameter(P.IssueId, value)
     }
 
     /**
@@ -23,10 +37,10 @@ export class IssueDetailKeys extends ProjectKeys {
      * works because the presenter fetches when this is absent.
      */
     public get issue(): Issue | undefined {
-        return this._intent.attributes.get(AttrIds.issueDetail_issue) as Issue | undefined
+        return this._intent.attributes.get(A.record) as Issue | undefined
     }
 
     public set issue(value: Issue | undefined) {
-        this._intent.attributes.set(AttrIds.issueDetail_issue, value)
+        this._intent.attributes.set(A.record, value)
     }
 }

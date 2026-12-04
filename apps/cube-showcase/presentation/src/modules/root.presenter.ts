@@ -13,9 +13,13 @@ import type { Member } from '../domain'
 import { createHistoryCodec } from 'wdc-cube/codec'
 import { ShowcaseService } from '../services'
 import { ProjectsKeys } from './projects/projects.key'
-import { Places } from './RouteConsts'
 import { SignInKeys } from './auth/auth.key'
 import { RootKeys } from './root.key'
+import { ProjectKeys } from './project/project.key'
+import { DashboardKeys } from './dashboard/dashboard.key'
+import { IssuesKeys } from './issues/issues.key'
+import { IssueDetailKeys } from './issues/issue-detail.key'
+import { CyclesKeys } from './cycles/cycles.key'
 import { AlertScope, type IDialogScope, RootScope, NavItemScope } from './root.scope'
 
 const LOG = Logger.get('Showcase.RootPresenter')
@@ -82,7 +86,16 @@ export class RootPresenter extends ApplicationPresenter<RootScope> {
 
     public constructor(historyManager: HistoryManager) {
         super(historyManager, new RootScope())
-        this.setPlaces(Places)
+        // The places an address can name, read in the constructor rather than at load.
+        this.setPlaces([
+            SignInKeys.place,
+            ProjectKeys.place,
+            ProjectsKeys.place,
+            DashboardKeys.place,
+            IssuesKeys.place,
+            IssueDetailKeys.place,
+            CyclesKeys.place
+        ])
 
         // Before anything reads the address, which `kickStart` does on its
         // first line.
@@ -97,7 +110,7 @@ export class RootPresenter extends ApplicationPresenter<RootScope> {
 
         const bootstrap = async () => {
             try {
-                await this.kickStart(Places.main)
+                await this.kickStart(RootKeys.place)
                 initialized = true
             } catch (error) {
                 LOG.error('Initializing', error)
@@ -144,7 +157,7 @@ export class RootPresenter extends ApplicationPresenter<RootScope> {
             // Nowhere deeper was reached, so the shell decides where to send the
             // reader: the projects list, or the door.
             this.bodySlot(undefined)
-            await this.flip(this.member ? Places.projects : Places.signIn)
+            await (this.member ? new ProjectsKeys(this) : new SignInKeys(this)).flip()
             return false
         }
 
@@ -190,7 +203,7 @@ export class RootPresenter extends ApplicationPresenter<RootScope> {
      */
     public async demandSignIn(refused?: FlipIntent): Promise<void> {
         const keys = new SignInKeys(this)
-        if (refused && refused.place !== Places.signIn) {
+        if (refused && refused.place !== SignInKeys.place) {
             keys.next = refused.toString()
         }
         await keys.flip()
