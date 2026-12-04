@@ -19,7 +19,7 @@
     "wdc-cube": "workspace:*",
     "wdc-cube-showcase-api": "workspace:*",
     "wdc-cube-showcase-presentation": "workspace:*",
-    "wdc-cube-solid": "workspace:*"
+    "wdc-cube-solid": "npm:wdc-cube-solid@1.5.0"
   },
   "devDependencies": {
     "msw": "^2.15.0",

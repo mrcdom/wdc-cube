@@ -28,7 +28,7 @@ produce the same kind of update, one from a compiler and one from a person.
 ```tsx
 export function ItemView(props: ViewProps<ItemScope>): JSX.Element {
     return (
-        <li classList={{ [Css.completed]: props.scope.completed }}>
+        <li class={{ [Css.completed]: props.scope.completed }}>
             <label onDblClick={() => props.scope.actions.onEdit()}>{props.scope.title}</label>
         </li>
     )
@@ -36,7 +36,7 @@ export function ItemView(props: ViewProps<ItemScope>): JSX.Element {
 ```
 
 `props.scope.title` is a plain field read, and Solid subscribes to that field
-alone. Changing the title updates one text node; the `classList` above it is not
+alone. Changing the title updates one text node; the `class` above it is not
 even re-examined.
 
 That works because of [wdc-cube-solid](../../../libs/cube-solid/README.md), which
@@ -108,8 +108,14 @@ hand, the view rendered, the DOM read back. Nothing boots a presenter — that i
 settled in [presentation-test](../presentation-test/README.md), and repeating it
 here would only make these fail for reasons that are not the view's. No mocks
 beyond `vi.fn` on the scope's actions, and no rendering library: plain
-`solid-js/web`, because one more layer between the assertion and the markup is
+`@solidjs/web`, because one more layer between the assertion and the markup is
 one more thing that can be right when the view is wrong.
+
+SolidJS 2 updates the DOM when it flushes, at the end of the microtask, so the
+test helper's `act` calls `flush()` after the change, and `render` does once
+after mounting: an assertion on the next line sees the page as a reader would.
+Kobalte 2 moves the focus in an animation frame and gives it back two frames
+after a dialog closes, which is what the focus tests wait for.
 
 Two of them are particular to this renderer, and assert node **identity** rather
 than content:

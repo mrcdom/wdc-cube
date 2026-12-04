@@ -1,5 +1,6 @@
 import { Button } from '@kobalte/core/button'
-import { For, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For } from 'solid-js'
 import type { AlertSeverity } from 'wdc-cube'
 import type { ViewProps } from 'wdc-cube-solid'
 import { BodyScope } from 'wdc-cube-tutorial-presentation/root'

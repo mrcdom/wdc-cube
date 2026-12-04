@@ -6,8 +6,7 @@
  * Source: https://github.com/mrcdom/wdc-cube
  */
 
-import { createComponent, createMemo, Show, type Component, type JSX } from 'solid-js'
-import { Dynamic } from 'solid-js/web'
+import { createComponent, createMemo, Show, type Component, type Element } from 'solid-js'
 import { createViewRegistry, Logger, type Scope, type ScopeConstructor } from 'wdc-cube'
 
 import { bindScope } from './bindScope.js'
@@ -54,11 +53,11 @@ type Resolved = { component: ViewComponent; scope: Scope }
 type SlotProps = {
     when: Resolved | undefined
     keyed: true
-    fallback?: JSX.Element
-    children: (view: Resolved) => JSX.Element
+    fallback?: Element
+    children: (view: Resolved) => Element
 }
 
-export function ViewSlot(props: { scope?: Scope | null; fallback?: JSX.Element }): JSX.Element {
+export function ViewSlot(props: { scope?: Scope | null; fallback?: Element }): Element {
     const current = createMemo(() => {
         const scope = props.scope
         if (!scope) {
@@ -84,6 +83,11 @@ export function ViewSlot(props: { scope?: Scope | null; fallback?: JSX.Element }
     // The getters are not decoration. JSX compiles props on a component into
     // getters so that reading one subscribes to it; passing plain values here
     // would read them once and never again.
+    //
+    // No `Dynamic` either. `keyed` already builds the child again whenever the
+    // resolved view changes, so inside it the component is a constant and can
+    // be called directly — which keeps this package on `solid-js` alone, with no
+    // renderer to depend on.
     return createComponent(Show as unknown as Component<SlotProps>, {
         get when() {
             return current()
@@ -92,14 +96,6 @@ export function ViewSlot(props: { scope?: Scope | null; fallback?: JSX.Element }
             return props.fallback
         },
         keyed: true,
-        children: (view) =>
-            createComponent(Dynamic, {
-                get component() {
-                    return view.component
-                },
-                get scope() {
-                    return view.scope
-                }
-            })
+        children: (view) => createComponent(view.component, { scope: view.scope })
     })
 }

@@ -1,6 +1,6 @@
 import { Dialog } from '@kobalte/core/dialog'
-import { type JSX } from 'solid-js'
-import { render } from 'solid-js/web'
+import { render, type JSX } from '@solidjs/web'
+import { flush } from 'solid-js'
 
 /**
  * Rendering for view tests.
@@ -10,7 +10,7 @@ import { render } from 'solid-js/web'
  * is settled in `apps/cube-tutorial/presentation-test`, and repeating it would
  * only make these tests fail for reasons that have nothing to do with the view.
  *
- * Plain `solid-js/web`, the same way `wdc-cube-solid` tests itself — a rendering
+ * Plain `@solidjs/web`, the same way `wdc-cube-solid` tests itself — a rendering
  * library would be one more thing between the assertion and the markup.
  */
 export class Rendered {
@@ -27,6 +27,9 @@ export class Rendered {
 
     public render(view: () => JSX.Element): this {
         this.dispose = render(view, this.container)
+        // Solid 2 settles what the first pass queued at the end of the
+        // microtask; a test asserts on the next line.
+        flush()
         return this
     }
 
@@ -57,13 +60,15 @@ export class Rendered {
     /**
      * Applies a change to a scope.
      *
-     * Unlike React and Angular, there is nothing to wait for: a field write goes
-     * through the accessor the instrumentation installed, the signal moves, and
-     * the expression reading it runs before this returns. The method exists so a
-     * test reads the same in all four renderers.
+     * A field write goes through the accessor the instrumentation installed and
+     * the signal moves; Solid 2 then holds the expressions reading it until the
+     * microtask ends. `flush` is that moment brought forward, so the DOM is
+     * up to date when this returns — the same promise `act` makes in all four
+     * renderers.
      */
     public act(change: () => void): this {
         change()
+        flush()
         return this
     }
 

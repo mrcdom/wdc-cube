@@ -55,6 +55,17 @@ answering HTTP is not a rendering concern: a second renderer of this showcase �
 the point of the repository — should be able to have a backend without importing
 the SolidJS project.
 
+`renderer-solid/` is still on SolidJS 1.9, the one project of the workspace not
+yet on Solid 2. The binding in this repository moved to Solid 2, and Kobalte and
+pragmatic-drag-and-drop are ready for it, but `@tanstack/solid-table` is not: its
+current release imports `batch`, `createComputed` and `solid-js/web`, which Solid
+2 removed. Until it is, the showcase takes `wdc-cube-solid` 1.5.0 from the
+registry — the Solid 1 binding, the same code the workspace held before the move
+— rather than the workspace's own, and keeps it out of Vite's dependency
+pre-bundling so that it shares the workspace's `wdc-cube` instead of carrying a
+copy of its own. One thing that binding predates: `@observe({ kept: true })`, so
+a failed flip puts back the root's `alert` as well.
+
 The API is real HTTP with real latency, answered by a Mock Service Worker instead
 of a server, which is what lets the whole thing deploy as static files. That is
 not decoration. A presenter that awaits a real request has to deal with a reader

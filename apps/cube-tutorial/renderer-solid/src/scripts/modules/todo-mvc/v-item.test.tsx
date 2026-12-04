@@ -137,7 +137,7 @@ describe('ItemView', () => {
 
     /**
      * The caret placement is the reason the edit field is a component with an
-     * `onMount` rather than a `ref`: Solid calls a ref while the element is being
+     * `onSettled` rather than a `ref`: Solid calls a ref while the element is being
      * built, before it is in the document, and focusing an element that is not in
      * the document does nothing.
      */

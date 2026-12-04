@@ -1,4 +1,5 @@
-import { onMount, Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { onSettled, Show } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { ItemScope } from 'wdc-cube-tutorial-presentation/todo-mvc'
 
@@ -7,7 +8,7 @@ import Css from './todo-mvc.module.scss'
 export function ItemView(props: ViewProps<ItemScope>): JSX.Element {
     return (
         <li
-            classList={{
+            class={{
                 [Css.view]: true,
                 [Css.completed]: props.scope.completed,
                 [Css.editing]: props.scope.editing
@@ -39,7 +40,7 @@ export function ItemView(props: ViewProps<ItemScope>): JSX.Element {
 /**
  * The edit field, as a component of its own so that it has a lifetime.
  *
- * `onMount` rather than `ref`: Solid calls a ref while the element is being
+ * `onSettled` rather than `ref`: Solid calls a ref while the element is being
  * built, before it is in the document, and focusing an element that is not in
  * the document does nothing at all. React's ref callback fires after insertion,
  * which is why the same code works there and silently fails here — the field
@@ -51,7 +52,7 @@ function Editor(props: { scope: ItemScope }): JSX.Element {
 
     const currentText = () => field?.value ?? ''
 
-    onMount(() => {
+    onSettled(() => {
         field.value = props.scope.title
         field.focus()
         field.setSelectionRange(field.value.length, field.value.length)

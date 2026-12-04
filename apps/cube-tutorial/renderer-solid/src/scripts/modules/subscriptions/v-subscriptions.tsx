@@ -1,5 +1,6 @@
 import { Button } from '@kobalte/core/button'
-import { For, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { SubscriptionsScope } from 'wdc-cube-tutorial-presentation/subscriptions'
 

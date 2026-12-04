@@ -221,7 +221,7 @@ does `vi.spyOn` on the method.
 **Solid**: `useSolidScopes()` before any scope exists (an instrumentation file imported
 first). Each field becomes a signal; the component runs once. `ViewSlot` calls
 `bindScope` on entry; the root is bound by hand. The instrumentation is global: one page,
-one binding.
+one binding. `wdc-cube-solid` requires SolidJS 2 (1.5.x was the last for Solid 1.9).
 
 **React**: `FCClass` + `classToFComponent`, named export. `ViewSlot` renders the view
 directly, with no wrapper, passing on `className`/`style`. A controlled input loses
