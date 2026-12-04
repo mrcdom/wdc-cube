@@ -8,8 +8,11 @@ import {
     SingletonServices,
     NOOP_PROMISE_VOID
 } from 'wdc-cube'
-import { Places } from './RouteConsts'
 import { RootKeys } from './root.key'
+import { TodoMvcKeys } from './todo-mvc/todo-mvc.key'
+import { SubscriptionsKeys } from './subscriptions/subscriptions.key'
+import { SubscriptionsDetailKeys } from './subscriptions/subscriptions-detail.key'
+import { RestrictedKeys } from './restricted/restricted.key'
 import { RootScope, BodyScope, AlertScope, IDialogScope } from './root.scope'
 
 const LOG = Logger.get('RootPresenter')
@@ -26,8 +29,14 @@ export class RootPresenter extends ApplicationPresenter<RootScope> {
     public constructor(historyManager: HistoryManager) {
         super(historyManager, new RootScope())
 
-        // Important to allow newUriFromString to work properly
-        this.setPlaces(Places)
+        // The places an address can name. Read here, in the constructor, rather than at
+        // load: the keys modules import their presenters, and by now every one has loaded.
+        this.setPlaces([
+            TodoMvcKeys.place,
+            SubscriptionsKeys.place,
+            SubscriptionsDetailKeys.place,
+            RestrictedKeys.place
+        ])
     }
 
     initialize() {
@@ -35,7 +44,7 @@ export class RootPresenter extends ApplicationPresenter<RootScope> {
 
         const bootstrap = async () => {
             try {
-                await this.kickStart(Places.main)
+                await this.kickStart(RootKeys.place)
                 initialized = true
             } catch (error) {
                 LOG.error('Initializing', error)
@@ -146,11 +155,11 @@ export class RootPresenter extends ApplicationPresenter<RootScope> {
     }
 
     protected async onOpenTodos() {
-        await this.flip(Places.todos)
+        await new TodoMvcKeys(this).flip()
     }
 
     protected async onOpenSuscriptions() {
-        await this.flip(Places.subscriptions)
+        await new SubscriptionsKeys(this).flip()
     }
 
     protected async onOpenLogin() {

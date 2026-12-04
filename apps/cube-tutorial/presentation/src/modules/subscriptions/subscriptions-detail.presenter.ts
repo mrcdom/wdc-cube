@@ -1,8 +1,8 @@
 import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
 import { RootPresenter } from '../root.presenter'
-import { Places } from '../RouteConsts'
 import { TutorialService, type SiteItemType } from '../../services/TutorialService'
-import { SubstriptionsDetailKeys } from './subscriptions-detail.key'
+import { SubscriptionsKeys } from './subscriptions.key'
+import { SubscriptionsDetailKeys } from './subscriptions-detail.key'
 import { SubscriptionsDetailScope } from './subscriptions-detail.scope'
 
 const LOG = Logger.get('SubscriptionsDetailPresenter')
@@ -39,7 +39,7 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
     }
 
     public override async applyParameters(intent: FlipIntent, initialization: boolean): Promise<boolean> {
-        const keys = new SubstriptionsDetailKeys(this.app, intent)
+        const keys = new SubscriptionsDetailKeys(this.app, intent)
 
         // Attributes come from the level above, which may change its mind between
         // flips: read them on every call, not only on initialization.
@@ -51,7 +51,7 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
         // redirect to the list with the intent in transit, mid-flip.
         const siteId = keys.siteId
         if (siteId === undefined) {
-            await this.app.flipToIntent(intent.redirect(Places.subscriptions))
+            await this.app.flipToIntent(intent.redirect(SubscriptionsKeys.place))
             return false
         }
 
@@ -88,7 +88,7 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
     }
 
     public override publishParameters(intent: FlipIntent): void {
-        const keys = new SubstriptionsDetailKeys(this.app, intent)
+        const keys = new SubscriptionsDetailKeys(this.app, intent)
         keys.siteId = this.siteId
     }
 
@@ -163,7 +163,7 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
         if (this.previousIntent) {
             await this.flipToIntent(this.previousIntent)
         } else {
-            await this.flip(Places.subscriptions)
+            await new SubscriptionsKeys(this.app).flip()
         }
     }
 }

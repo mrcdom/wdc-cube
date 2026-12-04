@@ -1,5 +1,5 @@
-import { Places } from '../RouteConsts'
-import { RootKeys } from '../root.key'
+import type { RootPresenter } from '../root.presenter'
+import { SubscriptionsKeys } from './subscriptions.key'
 import { type SiteItemType } from '../../services/TutorialService'
 
 /** This file's name prefix - unique in the application. */
@@ -15,10 +15,11 @@ const A = {
     item: `${PREFIX}-item`
 } as const
 
-export class SubstriptionsDetailKeys extends RootKeys {
-    get place() {
-        return Places.subscriptionsDetail
-    }
+export class SubscriptionsDetailKeys extends SubscriptionsKeys {
+    static readonly place = SubscriptionsKeys.place.child('detail', async (app: RootPresenter) => {
+        const { SubscriptionsDetailPresenter } = await import('./subscriptions-detail.presenter')
+        return new SubscriptionsDetailPresenter(app)
+    })
 
     // :: siteId
 

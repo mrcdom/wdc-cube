@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { settle, TestHistoryManager, UndoProbe } from 'wdc-cube-test'
-import { initializeRoutes, Places, registerServices } from 'wdc-cube-tutorial-presentation'
-import { RootPresenter, type RootScope } from 'wdc-cube-tutorial-presentation/root'
+import { registerServices } from 'wdc-cube-tutorial-presentation'
+import { RootPresenter, type RootScope, RootKeys } from 'wdc-cube-tutorial-presentation/root'
 
 let bootstrapped = false
 
@@ -12,7 +12,6 @@ let bootstrapped = false
 function bootstrapOnce() {
     if (!bootstrapped) {
         registerServices()
-        initializeRoutes()
         bootstrapped = true
     }
 }
@@ -73,7 +72,7 @@ export async function startTutorial(location = ''): Promise<Harness> {
     // kickStart rather than initialize(): initialize() launches the bootstrap
     // without returning it, which is right for a view that will be told when the
     // scope changes, and useless to a test that has to await the boot.
-    await app.kickStart(Places.main)
+    await app.kickStart(RootKeys.place)
 
     // Opt-in for now: with CUBE_UNDO_PROBE set, every flip the test makes is first
     // rehearsed, failed and rolled back, and whatever the way back did not restore is

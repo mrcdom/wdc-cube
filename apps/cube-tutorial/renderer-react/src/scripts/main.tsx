@@ -4,14 +4,13 @@ import { PageHistoryManager } from 'wdc-cube'
 
 import './styles/index.scss'
 
-import { initializeRoutes, registerServices } from 'wdc-cube-tutorial-presentation'
+import { registerServices } from 'wdc-cube-tutorial-presentation'
 import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 import { registerAllViews } from './modules/ViewCatalog'
 import { RootView } from './modules'
 
 registerServices()
 registerAllViews()
-initializeRoutes()
 
 const RootPresenterFactory = () => new RootPresenter(new PageHistoryManager(true))
 

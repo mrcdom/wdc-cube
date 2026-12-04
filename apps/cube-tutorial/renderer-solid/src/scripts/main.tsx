@@ -6,7 +6,7 @@ import { onCleanup } from 'solid-js'
 import { render } from 'solid-js/web'
 import { PageHistoryManager } from 'wdc-cube'
 import { bindScope } from 'wdc-cube-solid'
-import { initializeRoutes, registerServices } from 'wdc-cube-tutorial-presentation'
+import { registerServices } from 'wdc-cube-tutorial-presentation'
 import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 
 import { RootView } from './modules'
@@ -16,7 +16,6 @@ import './styles/index.scss'
 
 registerServices()
 registerAllViews()
-initializeRoutes()
 
 function App() {
     const presenter = new RootPresenter(new PageHistoryManager(true))

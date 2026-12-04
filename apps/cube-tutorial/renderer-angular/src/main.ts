@@ -3,14 +3,13 @@ import { MatIconRegistry } from '@angular/material/icon'
 import { bootstrapApplication } from '@angular/platform-browser'
 import { PageHistoryManager } from 'wdc-cube'
 import { bindScope, CubeViewSlot } from 'wdc-cube-angular'
-import { initializeRoutes, registerServices } from 'wdc-cube-tutorial-presentation'
+import { registerServices } from 'wdc-cube-tutorial-presentation'
 import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 
 import { registerAllViews } from './scripts/modules/ViewCatalog'
 
 registerServices()
 registerAllViews()
-initializeRoutes()
 
 @Component({
     selector: 'app-root',

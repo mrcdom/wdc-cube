@@ -9,14 +9,13 @@ import '@spectrum-web-components/theme/spectrum-two/scale-medium.js'
 
 import { PageHistoryManager } from 'wdc-cube'
 import { onActionError, ViewFactory } from 'wdc-cube-webc'
-import { initializeRoutes, Places, registerServices } from 'wdc-cube-tutorial-presentation'
-import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
+import { registerServices } from 'wdc-cube-tutorial-presentation'
+import { RootPresenter, RootKeys } from 'wdc-cube-tutorial-presentation/root'
 
 import { registerAllViews } from './modules/ViewCatalog'
 
 registerServices()
 registerAllViews()
-initializeRoutes()
 
 onActionError((context, error) => {
     console.error(`[action] ${context}`, error)
@@ -42,7 +41,7 @@ async function start() {
     theme.appendChild(shell)
     root.appendChild(theme)
 
-    await presenter.kickStart(Places.main)
+    await presenter.kickStart(RootKeys.place)
 }
 
 start().catch((caught) => console.error(caught))

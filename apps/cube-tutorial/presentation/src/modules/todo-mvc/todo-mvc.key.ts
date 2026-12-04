@@ -1,4 +1,4 @@
-import { Places } from '../RouteConsts'
+import type { RootPresenter } from '../root.presenter'
 import { RootKeys } from '../root.key'
 
 /** This file's name prefix - unique in the application. */
@@ -18,9 +18,10 @@ export enum ShowingOptions {
 const SHOWING: readonly ShowingOptions[] = [ShowingOptions.ALL, ShowingOptions.ACTIVE, ShowingOptions.COMPLETED]
 
 export class TodoMvcKeys extends RootKeys {
-    get place() {
-        return Places.todos
-    }
+    static readonly place = RootKeys.place.child('todos', async (app: RootPresenter) => {
+        const { TodoMvcPresenter } = await import('./todo-mvc.presenter')
+        return new TodoMvcPresenter(app)
+    })
 
     // The address is outside input: anyone can edit it, and an old link can carry a value
     // that no longer means anything. The getters only ever hand back something usable, and

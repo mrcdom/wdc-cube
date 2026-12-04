@@ -1,8 +1,9 @@
-import { Places } from '../RouteConsts'
+import type { RootPresenter } from '../root.presenter'
 import { RootKeys } from '../root.key'
 
 export class RestrictedKeys extends RootKeys {
-    public get place() {
-        return Places.restricted
-    }
+    static readonly place = RootKeys.place.child('restricted', async (app: RootPresenter) => {
+        const { RestrictedPresenter } = await import('./restricted.presenter')
+        return new RestrictedPresenter(app)
+    })
 }
