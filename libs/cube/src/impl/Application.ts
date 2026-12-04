@@ -414,7 +414,8 @@ export class Application implements IPresenterOwner {
         }
     }
 
-    private currentLocation(): string {
+    /** Where the application is, as an address. */
+    protected currentLocation(): string {
         return this.newFlipIntent(this.lastPlace).toString()
     }
 
