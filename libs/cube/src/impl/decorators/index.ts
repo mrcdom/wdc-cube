@@ -13,6 +13,7 @@ export {
     observedProperty,
     type FieldMetadata,
     type GenericObject,
+    type ObservedPropertyOptions,
     type ScopeInstrumentation
 } from './Observable.class-decorator.js'
 export { observe } from './observe.field-decorator.js'

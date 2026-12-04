@@ -26,6 +26,7 @@ export {
     observedProperty,
     type FieldMetadata,
     type GenericObject,
+    type ObservedPropertyOptions,
     type ScopeInstrumentation
 } from './impl/decorators/index.js'
 export { Application } from './impl/Application.js'
@@ -33,12 +34,17 @@ export { Presenter } from './impl/Presenter.js'
 export { CubePresenter } from './impl/CubePresenter.js'
 export { ApplicationPresenter } from './impl/ApplicationPresenter.js'
 export { Scope, type ScopeConstructor, type IScope } from './impl/Scope.js'
+export { untracked } from './impl/ScopeJournal.js'
 export { ScopeUtils } from './impl/ScopeUtils.js'
 export { CubeBuilder, type CubeTree } from './impl/CubeBuilder.js'
 export { createViewRegistry, type ViewRegistry } from './impl/ViewRegistry.js'
 export { ObservableArray } from './impl/ObservableArray.js'
 export { CallbackManager } from './impl/CallbackManager.js'
 export { ScopeUpdateManager } from './impl/Presenter.js'
+
+// :: Test tooling (wdc-cube-test); not application API
+export { FLIP_PROBE, type FlipProbe } from './impl/Application.js'
+export { observableArrayItems } from './impl/ObservableArray.js'
 
 export type { ScopeSlot } from './impl/ScopeSlot.js'
 export type { IPresenter, ICubePresenter, IPresenterOwner, IUpdateManager, AlertSeverity } from './impl/IPresenter.js'

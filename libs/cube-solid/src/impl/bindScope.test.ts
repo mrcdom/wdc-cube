@@ -1,5 +1,15 @@
 import { createEffect, createRoot } from 'solid-js'
-import { Observable, ObservableArray, observe, Scope } from 'wdc-cube'
+import {
+    Application,
+    CubePresenter,
+    FlipIntent,
+    HistoryManager,
+    Observable,
+    ObservableArray,
+    observe,
+    Place,
+    Scope
+} from 'wdc-cube'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { bindScope } from './bindScope.js'
@@ -168,5 +178,70 @@ describe('bindScope', () => {
         const lent = scope.forceUpdate
         dispose()
         expect(scope.forceUpdate).not.toBe(lent)
+    })
+})
+
+// :: A failed flip, seen from a signal
+
+class MemoryHistory extends HistoryManager {
+    public override get location() {
+        return ''
+    }
+
+    public override update(): void {}
+}
+
+const FlipPlaces = { ROOT: Place.UNKNOWN, PAGE: Place.UNKNOWN, BROKEN: Place.UNKNOWN }
+
+class FlipApp extends Application {
+    constructor() {
+        super(FlipPlaces.ROOT, new MemoryHistory())
+    }
+}
+
+class RootPresenter extends CubePresenter<FlipApp, Scope> {
+    constructor(app: FlipApp) {
+        super(app, new Scope())
+    }
+}
+
+class PagePresenter extends CubePresenter<FlipApp, PersonScope> {
+    constructor(app: FlipApp) {
+        super(app, new PersonScope())
+    }
+
+    public override async applyParameters(intent: FlipIntent): Promise<boolean> {
+        this.scope.name = intent.getParameterAsString('name') ?? ''
+        return true
+    }
+}
+
+class BrokenPresenter extends CubePresenter<FlipApp, Scope> {
+    constructor(app: FlipApp) {
+        super(app, new Scope())
+    }
+
+    public override async applyParameters(): Promise<boolean> {
+        throw new Error('broken')
+    }
+}
+
+describe('a failed flip', () => {
+    it('puts a field back through its signal, so what read it reads the old value again', async () => {
+        FlipPlaces.ROOT = Place.create('root', RootPresenter)
+        FlipPlaces.PAGE = Place.create('page', PagePresenter, FlipPlaces.ROOT)
+        FlipPlaces.BROKEN = Place.create('broken', BrokenPresenter, FlipPlaces.PAGE)
+
+        const app = new FlipApp()
+        await app.flip(FlipPlaces.PAGE, { params: { name: 'carla' } })
+        const scope = (app.getPresenter(FlipPlaces.PAGE) as PagePresenter).scope
+
+        const seen: string[] = []
+        inRoot(() => createEffect(() => seen.push(scope.name)))
+
+        await expect(app.flip(FlipPlaces.BROKEN, { params: { name: 'davi' } })).rejects.toThrow('broken')
+
+        expect(scope.name).toBe('carla')
+        expect(seen).toEqual(['carla', 'davi', 'carla'])
     })
 })

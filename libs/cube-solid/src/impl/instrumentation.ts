@@ -35,7 +35,7 @@ type Instrumented = { [SIGNALS]?: Map<string, Signal<unknown>> }
  */
 export const solidInstrumentation: ScopeInstrumentation = (prototype: GenericObject, fields: FieldMetadata[]) => {
     for (const field of fields) {
-        Reflect.defineProperty(prototype, field.key, signalBacked(field, observedProperty(field.key)))
+        Reflect.defineProperty(prototype, field.key, signalBacked(field, observedProperty(field.key, field)))
     }
 }
 

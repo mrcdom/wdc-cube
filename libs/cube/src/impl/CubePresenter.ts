@@ -157,6 +157,16 @@ export class CubePresenter<A extends Application, S extends Scope> implements IC
         this.__app.updateHistory()
     }
 
+    /**
+     * Runs `effect` once the flip in progress is committed, or at once when none is
+     * running: see `Application.afterCommit`. What `applyParameters` starts and a
+     * failed flip could not take back — a timer, a subscription, a request it does
+     * not wait for — goes through here.
+     */
+    public afterCommit(effect: () => unknown): void {
+        this.__app.afterCommit(effect)
+    }
+
     public async flip(
         place: Place,
         args?: { params?: Record<string, ValidParamTypes>; attrs?: Record<string, unknown> }

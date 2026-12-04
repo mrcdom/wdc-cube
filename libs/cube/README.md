@@ -98,6 +98,29 @@ field it deliberately left plain. `@Observable` returns a subclass, which is why
 an instance introspects as `ObservableTodoScope` rather than `TodoScope` —
 `instanceof` still holds.
 
+**A failed flip comes back exactly.** When a flip fails, the promise rejects with
+the failure and the composition is what it was before: nothing the attempt did
+can be seen, and whoever asked decides where else to go. The way back runs no
+presenter code — no `applyParameters`, so no guard, request or redirect at the
+moment something has just gone wrong. Instead, every observed value the flip
+changed (`@observe()` fields, `Scope.property`, `ObservableArray`) is recorded as
+it changes and put back, and the presenters the attempt created are released.
+A redirect runs inside the same flip, so a failure after one goes back to before
+the first.
+
+That puts three things on the presenter. What `applyParameters` changes in a
+presenter that stays on the path belongs in its scope, not in a private field —
+`Scope.property(this.scope, initial)` keeps control state the view never reads,
+journaled. What a failure could not take back — starting a timer, subscribing, a
+request whose answer would land on a composition that never came to be — goes
+through `this.afterCommit(effect)`, which runs once the flip commits, never if it
+fails, and at once when no flip is running. And what the user types, mirrored
+into a scope by a view handler, is written inside `untracked(() => …)`: a write
+made while a flip runs cannot be told from the flip's own, so it would be taken
+back with it. A notice for the user is `@observe({ kept: true })`, which a failed
+flip leaves as set. `UndoProbe`, in `wdc-cube-test`, checks all of this in any
+test that navigates.
+
 **`ScopeUtils.bind(scope, source)`** wires every action-shaped name on a scope
 (`onSomething`) to the method of that name on the source, binding it, and warns
 for any it cannot find. It is the bulk alternative to assigning each action in

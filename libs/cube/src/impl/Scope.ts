@@ -9,6 +9,7 @@
 import { Logger } from './utils/Logger.js'
 import { NOOP_VOID } from './utils/EmptyFunctions.js'
 import { ScopeUpdateManager } from './Presenter.js'
+import { ScopeJournal } from './ScopeJournal.js'
 
 const LOG = Logger.get('Scope')
 
@@ -33,11 +34,19 @@ export abstract class Scope implements IScope {
 
     public static property<T>(me: Scope, v: T) {
         let currentVal = v
-        return ((...args: unknown[]) => {
+        const accessor = ((...args: unknown[]) => {
             if (args.length > 0) {
                 const newVal: T = args[0] as T
                 if (newVal !== currentVal) {
                     const oldVal = currentVal
+                    ScopeJournal.active?.record(
+                        accessor,
+                        'value',
+                        oldVal,
+                        newVal,
+                        () => currentVal,
+                        (value) => accessor(value as T)
+                    )
                     currentVal = newVal
                     me.update()
                     return oldVal
@@ -45,6 +54,7 @@ export abstract class Scope implements IScope {
             }
             return currentVal
         }) as (v?: T) => T
+        return accessor
     }
 
     public static readonly SYNC_ACTION = syncAction

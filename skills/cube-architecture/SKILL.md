@@ -327,8 +327,9 @@ you when the rule applies to a new case.
     And what is only known during navigation **does not hold up the flip**.
     `applyParameters` waits only for what the NEXT LEVEL of the path needs in order to
     decide - and, when it does, through a light query, centred on that need. The screen's
-    own data is loaded in PARALLEL, after the slot and without `await`, with a request
-    token; the flip ends right away. The reason is a window the wait opens: while
+    own data is loaded in PARALLEL, after the slot, once the flip commits
+    (`this.afterCommit(() => this.load())`) and with a request token; the flip ends right
+    away, and a flip that fails never starts the load. The reason is a window the wait opens: while
     `applyParameters` has not returned, the trip has not been committed and the
     application is still in the PREVIOUS place; a reader action in the meantime (the
     screen is already visible) ends up publishing that place's address, and the screen
@@ -357,6 +358,31 @@ you when the rule applies to a new case.
     notify.
 
 More items, organized for review: [references/review-checklist.md](references/review-checklist.md).
+
+18. **A failed flip comes back exactly, and only the scopes come back.** When a flip fails,
+    the error reaches whoever asked for it and the composition is what it was: nothing the
+    attempt did can be seen. No `applyParameters` runs on the way back; a journal puts back
+    every observed value the flip changed, and the presenters it created are released.
+    Recovering belongs to the caller: catch the error where the flip was asked for and, if
+    the context changed, flip somewhere valid. So:
+    - what `applyParameters` of a presenter that STAYS on the path changes lives in the
+      scope (`@observe`, `ObservableArray`), never in a private field - including what
+      `publishParameters` writes back. Control state the view does not read goes in
+      `Scope.property(this.scope, initial)`: a presenter field, but journaled. A private
+      field changed by a flip stays changed after it fails;
+    - what a failure could not take back - a timer, a subscription, a request whose answer
+      would land on a composition that never came to be - waits for the commit:
+      `this.afterCommit(() => ...)`. A failed flip drops it; with no flip running it runs at
+      once. A child presenter that leaves is released the same way;
+    - a request token is the exception: it only counts up, stays private, and never comes
+      back - a token brought back would be handed out twice;
+    - what is said to the user (a notice, an alert) is `@observe({ kept: true })`, or it
+      vanishes with the very failure it explains;
+    - a view handler that mirrors what the user types writes inside `untracked(() => ...)`.
+      JavaScript cannot tell which code a write came from, so a plain write made while a
+      flip runs is taken for the flip's, and a failure takes the text back;
+    - `UndoProbe` from `wdc-cube-test` checks all of this in any test that navigates: it
+      rehearses each flip, fails it at the commit, and reports what did not come back.
 
 ## Which kind of presenter you are writing
 

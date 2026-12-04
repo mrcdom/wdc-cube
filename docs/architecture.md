@@ -66,7 +66,13 @@ imperative "show this component".
    return `false`, and the original navigation is abandoned
 4. On success the context **commits**: presenters on the new path are kept, and
    every presenter that is no longer on it is **released**
-5. On failure it **rolls back**, leaving the previous state intact
+5. On failure it **rolls back**, leaving the previous composition exactly as it
+   was: the presenters the attempt created are released, and every observed scope
+   value it changed is put back from a journal kept as the flip ran. No
+   `applyParameters` runs on the way back, so nothing there can fail or redirect.
+   The failure reaches whoever asked for the flip, who decides where else to go.
+   Effects the flip could not take back (timers, subscriptions, requests it does
+   not wait for) are kept with `afterCommit` and run only once it commits
 6. Either way, the URL is rewritten from the live presenters, by asking each one
    to `publishParameters(intent)`
 

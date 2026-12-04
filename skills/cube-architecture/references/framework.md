@@ -65,7 +65,17 @@ decorator plugin in Babel BREAKS it.
   takes the same path.
 - `applyParameters(intent, initialization, last)`: called on each place of the path, from
   the root to the leaf. Returning `false` stops the walk.
-- Commit: whoever is on the new path stays; the rest get `release()`. Rollback on failure.
+- Commit: whoever is on the new path stays; the rest get `release()`.
+- Failure: the flip rejects to whoever asked, and the composition is EXACTLY what it was.
+  The presenters the attempt created are released; every observed value it changed
+  (`@observe`, `Scope.property`, `ObservableArray`) is put back from a journal. No
+  `applyParameters` runs on the way back. Rule 18 of the skill says what this asks of a
+  presenter.
+- `this.afterCommit(effect)`: runs once the flip in progress commits, never if it fails, at
+  once when none is running. For what a failure could not take back.
+- `@observe({ kept: true })`: a value a failed flip leaves as set (a notice for the user).
+- `untracked(() => write)`: a write outside the journal (what the user types, mirrored by a
+  view handler), which a failed flip in the meantime does not take back.
 - `publishParameters(intent)`: each live presenter writes what it shows. The URL is the sum.
 - `this.updateHistory()`: republishes the URL from the state, without navigating. It is
   what you call after changing the state of your own place.

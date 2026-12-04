@@ -173,8 +173,8 @@ export class OrdersScope extends Scope {
 // orders.presenter.ts
 export class OrdersPresenter extends CubePresenter<MainPresenter, OrdersScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
-    private status?: OrderStatus
-    private page = 1
+    // The one piece of state outside the scope: it only ever counts up, and a failed
+    // flip must not bring it back, or a late response would pass for a new one (rule 18).
     private pending = 0
 
     public constructor(app: MainPresenter) {
@@ -192,40 +192,45 @@ export class OrdersPresenter extends CubePresenter<MainPresenter, OrdersScope> {
         this.parentSlot = keys.parentSlot      // every trip: the slot is decided above
         this.parentSlot(this.scope)            // the screen shows up right away
 
-        // The load runs in PARALLEL and the flip ends here. Nothing below this screen depends
-        // on it; waiting would keep the trip open, and a click in the meantime would publish
-        // the address of the previous place (rule 15 of the skill).
-        this.show(keys.status, keys.page).catch((caught) => this.app.unexpected('Loading the orders', caught))
+        // What the address asks for goes into the SCOPE: it is what the view shows, what
+        // publishParameters writes back, and what a failed flip puts back (rule 18).
+        this.scope.status = keys.status
+        this.scope.page = keys.page
+
+        // The load waits for the commit and then runs in PARALLEL: the flip ends here, and
+        // a flip that fails never starts it. Nothing below this screen depends on it;
+        // waiting would keep the trip open (rule 15 of the skill).
+        this.afterCommit(() => this.load())
         return true
     }
 
     public override publishParameters(intent: FlipIntent): void {
         const keys = new OrdersKeys(this.app, intent)
-        keys.status = this.status
-        keys.page = this.page
+        keys.status = this.scope.status
+        keys.page = this.scope.page
     }
 
     protected async onStatusChanged(status: OrderStatus | undefined) {
-        await this.show(status, 1)
+        this.scope.status = status
+        this.scope.page = 1
+        await this.load()
         this.updateHistory()                  // same place: state + updateHistory, no flip
     }
 
     protected async onNextPage() {
-        await this.show(this.status, this.page + 1)
+        this.scope.page = this.scope.page + 1
+        await this.load()
         this.updateHistory()
     }
 
-    private async show(status: OrderStatus | undefined, page: number) {
-        const token = ++this.pending          // the late response of an earlier trip stays silent
-        this.scope.status = status            // the request shows up immediately
+    private async load() {
+        const token = ++this.pending          // the late response of an earlier load stays silent
+        const { status, page } = this.scope
         this.scope.loading = true
         try {
             const result = await api.fetchOrders(status, page)
             if (token !== this.pending) return     // lost the race: stays silent
-            this.status = status
-            this.page = page
             this.scope.rows = result.items.map((item) => this.buildRow(item))
-            this.scope.page = page
             this.scope.pageCount = result.pageCount
         } finally {
             if (token === this.pending) this.scope.loading = false
@@ -490,6 +495,11 @@ export interface SegmentPresenter<S extends Scope, K> {
 - If the same kind of segment can appear twice at the same time, its parameters
   need a discriminator (the instance id in the name, or a composite parameter), otherwise
   both instances write to the same name.
+- Which children are alive, and which is active, is state a flip changes, so it follows
+  rule 18 of the skill: the owner keeps it where a failed flip puts it back
+  (`Scope.property(this.scope, ...)`, replaced and never changed in place), and a child
+  that leaves is released only once the flip commits (`this.afterCommit(() =>
+  child.release())`). A failed flip then finds every child it had, alive.
 
 ### 9.2 Tabs: one child per tab
 
@@ -497,8 +507,8 @@ export interface SegmentPresenter<S extends Scope, K> {
 type Tab = 'summary' | 'items' | 'history'
 
 export class OrderPresenter extends CubePresenter<MainPresenter, OrderScope> {
-    private readonly tabs = new Map<Tab, SegmentPresenter<Scope, OrderKeys>>()
-    private active: Tab = 'summary'
+    // Journaled, so a failed flip puts back which tabs were alive (rule 18 of the skill).
+    private readonly tabs = Scope.property(this.scope, new Map<Tab, SegmentPresenter<Scope, OrderKeys>>())
 
     public override async applyParameters(intent: FlipIntent, initialization: boolean) {
         const keys = new OrderKeys(this.app, intent)
@@ -514,13 +524,12 @@ export class OrderPresenter extends CubePresenter<MainPresenter, OrderScope> {
 
     public override publishParameters(intent: FlipIntent) {
         const keys = new OrderKeys(this.app, intent)
-        keys.tab = this.active
-        this.tabs.get(this.active)?.publishParameters(keys)
+        keys.tab = this.scope.activeTab
+        this.tabs().get(this.scope.activeTab)?.publishParameters(keys)
     }
 
     public override release() {
-        for (const tab of this.tabs.values()) tab.release()
-        this.tabs.clear()
+        for (const tab of this.tabs().values()) tab.release()
         super.release()
     }
 
@@ -530,24 +539,27 @@ export class OrderPresenter extends CubePresenter<MainPresenter, OrderScope> {
     }
 
     private async activate(tab: Tab, keys: OrderKeys) {
-        let presenter = this.tabs.get(tab)
+        const tabs = new Map(this.tabs())                 // replaced, never changed in place
+        let presenter = tabs.get(tab)
         const created = !presenter
         if (!presenter) {
             presenter = this.createTab(tab)                 // new ItemsTabPresenter(this.app, this.update)
-            this.tabs.set(tab, presenter)
+            tabs.set(tab, presenter)
         }
 
         // "One alive at a time" policy. For "all alive", simply do not release.
-        for (const [id, other] of this.tabs) {
+        // The ones that leave are released once the flip commits: a flip that fails puts
+        // the map back and still finds them alive. Outside a flip, at once.
+        for (const [id, other] of tabs) {
             if (id !== tab) {
-                other.release()
-                this.tabs.delete(id)
+                tabs.delete(id)
+                this.afterCommit(() => other.release())
             }
         }
 
-        this.active = tab
-        await presenter.applyParameters(keys, created)
+        this.tabs(tabs)
         this.scope.activeTab = tab
+        await presenter.applyParameters(keys, created)
         this.scope.tabBody = presenter.scope               // the view draws it with <ViewSlot>
     }
 }
@@ -568,29 +580,34 @@ of instantiated children, and the identity is which ones are open and in what or
 
 ```ts
 // ?panels=sales,stock,returns
-private stack: { id: PanelId; presenter: SegmentPresenter<PanelScope, DashKeys> }[] = []
+// Journaled, so a failed flip puts the stack back (rule 18 of the skill).
+private readonly stack = Scope.property(
+    this.scope,
+    [] as { id: PanelId; presenter: SegmentPresenter<PanelScope, DashKeys> }[]
+)
 
 private async arrange(wanted: PanelId[], keys: DashKeys) {
-    // Release the ones that left.
-    for (const item of this.stack) {
-        if (!wanted.includes(item.id)) item.presenter.release()
+    // The ones that left are released once the flip commits: a flip that fails still
+    // finds them alive.
+    for (const item of this.stack()) {
+        if (!wanted.includes(item.id)) this.afterCommit(() => item.presenter.release())
     }
 
     // Reuse the ones that stayed, create the ones that came in, in the requested order.
     const next = wanted.map((id) => {
-        const kept = this.stack.find((item) => item.id === id)
+        const kept = this.stack().find((item) => item.id === id)
         return { id, presenter: kept?.presenter ?? this.createPanel(id), created: !kept }
     })
-    this.stack = next.map(({ id, presenter }) => ({ id, presenter }))
+    this.stack(next.map(({ id, presenter }) => ({ id, presenter })))
 
     for (const item of next) await item.presenter.applyParameters(keys, item.created)
-    this.scope.panels = this.stack.map((item) => item.presenter.scope)
+    this.scope.panels = this.stack().map((item) => item.presenter.scope)
 }
 
 public override publishParameters(intent: FlipIntent) {
     const keys = new DashKeys(this.app, intent)
-    keys.panels = this.stack.map((item) => item.id)     // which ones and in what order
-    for (const item of this.stack) item.presenter.publishParameters(keys)
+    keys.panels = this.stack().map((item) => item.id)     // which ones and in what order
+    for (const item of this.stack()) item.presenter.publishParameters(keys)
 }
 ```
 
