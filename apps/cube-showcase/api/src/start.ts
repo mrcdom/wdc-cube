@@ -22,7 +22,7 @@ export async function startFakeApi(base = '/'): Promise<void> {
     await worker.start({
         // Anything the application did not ask for — the page, its modules, a
         // font — is none of the worker's business.
-        onUnhandledRequest: 'bypass',
+        onUnhandledFrame: 'bypass',
         quiet: true,
         serviceWorker: { url: `${base}mockServiceWorker.js` }
     })

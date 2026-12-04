@@ -18,7 +18,7 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "msw": "^2.15.0",
+    "msw": "^3.0.8",
     "wdc-cube-showcase-presentation": "workspace:*"
   }
 }

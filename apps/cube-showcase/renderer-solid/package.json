@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@atlaskit/pragmatic-drag-and-drop": "^3.1.0",
+    "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
     "@kobalte/core": "^2.0.0",
     "@solidjs/web": "^2.0.4",
     "@tanstack/table-core": "^9.3.1",
@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
-    "msw": "^2.15.0",
+    "msw": "^3.0.8",
     "sass": "^1.108.2",
     "typescript": "7.0.2",
     "vite": "^8.4.1",
