@@ -1,4 +1,4 @@
-import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
+import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID, Scope } from 'wdc-cube'
 import { RootPresenter } from '../../root.presenter'
 import { TutorialService, type SiteItemType } from '../../../services/TutorialService'
 import { SubscriptionsKeys } from '../subscriptions.key'
@@ -16,8 +16,11 @@ const eMailRegExp =
 export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, SubscriptionsDetailScope> {
     private dialogSlot: ScopeSlot = NOOP_VOID
 
-    /** The site this dialog is about. Known from the address before its data arrives. */
-    private siteId?: number
+    /**
+     * The site this dialog is about. Known from the address before its data arrives.
+     * Journaled: a flip changes it, and a flip that fails puts it back.
+     */
+    private readonly siteId = Scope.property<number | undefined>(this.scope, undefined)
 
     private item?: SiteItemType
 
@@ -79,9 +82,14 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
         // in front while the site loads.
         this.dialogSlot(this.scope)
 
-        if (siteId !== this.siteId) {
-            // In parallel, so the flip ends here.
-            this.showSite(siteId, arrived).catch((caught) => this.app.unexpected('Loading the site', caught))
+        if (siteId !== this.siteId()) {
+            // Which site goes into the scope now, so a failed flip puts it back. The load
+            // waits for the commit, in parallel, so the flip ends here.
+            this.siteId(siteId)
+            this.scope.site = undefined
+            this.afterCommit(() =>
+                this.showSite(siteId, arrived).catch((caught) => this.app.unexpected('Loading the site', caught))
+            )
         }
 
         return true
@@ -89,13 +97,12 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
 
     public override publishParameters(intent: FlipIntent): void {
         const keys = new SubscriptionsDetailKeys(this.app, intent)
-        keys.siteId = this.siteId
+        keys.siteId = this.siteId()
     }
 
     private async showSite(siteId: number, arrived?: SiteItemType) {
         const token = ++this.pending
 
-        this.siteId = siteId
         this.item = undefined
         // The site is what the dialog names; the e-mail field starts empty.
         // Both used to be `email`, which every view read for the message and

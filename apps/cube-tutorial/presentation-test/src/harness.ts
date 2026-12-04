@@ -1,4 +1,3 @@
-import { expect } from 'vitest'
 import { settle, TestHistoryManager, UndoProbe } from 'wdc-cube-test'
 import { registerServices } from 'wdc-cube-tutorial-presentation'
 import { RootPresenter, type RootScope, RootKeys } from 'wdc-cube-tutorial-presentation/root'
@@ -74,15 +73,10 @@ export async function startTutorial(location = ''): Promise<Harness> {
     // scope changes, and useless to a test that has to await the boot.
     await app.kickStart(RootKeys.place)
 
-    // Opt-in for now: with CUBE_UNDO_PROBE set, every flip the test makes is first
-    // rehearsed, failed and rolled back, and whatever the way back did not restore is
-    // printed. It measures how far the rollback is from leaving everything as it was.
-    if (globalThis.process?.env?.CUBE_UNDO_PROBE) {
-        UndoProbe.install(app, {
-            onReport: (report) =>
-                console.warn(`[undo-probe] ${expect.getState().currentTestName}\n${UndoProbe.format(report)}`)
-        })
-    }
+    // Every flip a test makes is first rehearsed, failed at its commit and rolled back,
+    // and a flip that would not leave everything as it was fails the test where it was
+    // asked for. So any test that navigates also checks the way back.
+    UndoProbe.install(app, { mode: 'throw' })
     await settleAndCheck()
 
     return {
