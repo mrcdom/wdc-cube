@@ -17,12 +17,15 @@ import type { Place } from './Place.js'
  * Each keys class declares its own place, from the place of the keys it extends:
  *
  * ```ts
- * export class MainKeys extends CubeKeys<MainPresenter> {
+ * export class RootKeys extends CubeKeys<RootPresenter> {
  *     static readonly place = Place.ROOT
  * }
  *
- * export class TodoMvcKeys extends MainKeys {
- *     static readonly place = MainKeys.place.child('todos', (app: MainPresenter) => new TodoMvcPresenter(app))
+ * export class TodoMvcKeys extends RootKeys {
+ *     static readonly place = RootKeys.place.child('todos', async (app: RootPresenter) => {
+ *         const { TodoMvcPresenter } = await import('./todo-mvc.presenter')
+ *         return new TodoMvcPresenter(app)
+ *     })
  * }
  * ```
  *

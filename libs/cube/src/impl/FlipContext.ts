@@ -134,7 +134,13 @@ export class FlipContext {
             if (presenter) {
                 result = await presenter.applyParameters(this.__targetIntent, false, latest)
             } else if (place.presenterFactory) {
-                const presenter = place.presenterFactory(this.__app)
+                const presenter = await place.presenterFactory(this.__app)
+                if (this.__level !== atLevel) {
+                    // Redirected while the presenter's code was loading: it is not
+                    // part of this composition any more.
+                    this.releasePresenters(new Map([[place.id, presenter]]))
+                    return false
+                }
                 this.__presenterMap.set(place.id, presenter)
                 result = await presenter.applyParameters(this.__targetIntent, true, latest)
                 presenter.update()

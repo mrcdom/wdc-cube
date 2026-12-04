@@ -45,7 +45,8 @@ class ShopKeys extends RootKeys {
 }
 
 class CartKeys extends ShopKeys {
-    static readonly place = ShopKeys.place.child('cart', (app: ShopApp) => new CartPresenter(app))
+    // Async, as an application writes it: the factory may load the presenter's module.
+    static readonly place = ShopKeys.place.child('cart', async (app: ShopApp) => new CartPresenter(app))
 
     public get items(): number {
         return this._intent.getParameterAsNumber('ct-items') ?? 0

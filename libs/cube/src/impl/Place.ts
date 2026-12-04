@@ -14,16 +14,25 @@ import type { ICubePresenter } from './IPresenter.js'
 /**
  * Builds the presenter of a place, on the flip that first reaches it.
  *
- * A function rather than a constructor so a keys class can name its presenter
- * without importing it at load time: the presenter imports its keys, and a
- * constructor read while the modules are still loading could be `undefined`. The
- * arrow only runs on a flip, when every module has loaded.
+ * A function rather than a constructor, and usually an async one that imports the
+ * presenter's module: a keys class names its presenter, the presenter imports the
+ * keys of the places it navigates to, and those extend the keys class. A static
+ * import there is a cycle, and a class read while its module is still loading is
+ * `undefined`. A dynamic import resolves on the flip, when every module has loaded,
+ * and loads each place's code only when it is first reached.
+ *
+ * ```ts
+ * static readonly place = SubscriptionsKeys.place.child('detail', async (app: RootPresenter) => {
+ *     const { SubscriptionsDetailPresenter } = await import('./subscriptions-detail.presenter')
+ *     return new SubscriptionsDetailPresenter(app)
+ * })
+ * ```
  *
  * Typed with the application a presenter expects; nothing checks at run time that
  * the application passed is that one.
  */
 // oxlint-disable-next-line typescript/no-explicit-any
-export type PresenterFactory<A extends Application = any> = (app: A) => ICubePresenter
+export type PresenterFactory<A extends Application = any> = (app: A) => ICubePresenter | Promise<ICubePresenter>
 
 /** What a place's segment cannot contain: it becomes part of the address. */
 const INVALID_SEGMENT = /[/?#&]/
@@ -102,8 +111,11 @@ export class Place {
      * the keys it extends, so the classes and the places form the same tree.
      *
      * ```ts
-     * export class TodoMvcKeys extends MainKeys {
-     *     static readonly place = MainKeys.place.child('todos', (app: MainPresenter) => new TodoMvcPresenter(app))
+     * export class TodoMvcKeys extends RootKeys {
+     *     static readonly place = RootKeys.place.child('todos', async (app: RootPresenter) => {
+     *         const { TodoMvcPresenter } = await import('./todo-mvc.presenter')
+     *         return new TodoMvcPresenter(app)
+     *     })
      * }
      * ```
      */
