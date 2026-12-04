@@ -62,10 +62,10 @@ rest is a suggestion.
 - [ ] Change in your own place: state + `updateHistory()`, with no flip to yourself.
 - [ ] `publishParameters` writes everything the screen shows that should survive a
       reload. *Symptom: F5 loses the filter.* And it only writes parameters it OWNS.
-- [ ] A trip starts from `Keys.of(app)` / `newFlipIntent`, not from a field-by-field copy
+- [ ] A trip starts from `new XxxKeys(app)` (no intent) / `newFlipIntent`, not from a field-by-field copy
       or a reparse of the URL.
 - [ ] A redirect DURING the flip uses `intent.redirect(place)` followed by
-      `return false`. `of()` in the middle of the flip only if what the destination needs
+      `return false`. Keys from the state in the middle of the flip only if what the destination needs
       goes explicitly (the login's `next`). Whoever refuses on behalf of another screen
       (`allowEntry`) receives the intent as an argument.
       *Symptom: a refused link or an old address loses the company/filter it carried.*

@@ -60,7 +60,8 @@ decorator plugin in Babel BREAKS it.
 
 ## 3. Navigation and lifecycle
 
-- `flipToIntent(intent)` is the only way to navigate. `this.flip(Places.x)` is the
+- `flipToIntent(intent)` is the only way to navigate. `await new XxxKeys(app).flip()` is
+  the usual form (keys with no intent start one from the state); `this.flip(place)` is the
   shortcut without parameters. The browser's Back arrives through the `HistoryManager` and
   takes the same path.
 - `applyParameters(intent, initialization, last)`: called on each place of the path, from
@@ -84,8 +85,14 @@ decorator plugin in Babel BREAKS it.
 - `app.newFlipIntent(place)`: a new intent already filled in by the live presenters.
 - `app.lastPlace`, `app.hasNavigated`: where you came from, and whether there has been a
   navigation yet (false on cold start).
-- `MainPresenter extends ApplicationPresenter`: calls `this.setPlaces(Places)` in the
-  constructor and `kickStart(Places.main)` at startup. `kickStart` calls the root's
+- Places are declared by the keys classes (`CubeKeys` subclasses):
+  `static readonly place = Parent.place.child(segment, factory)`, where the root keys hold
+  `Place.ROOT` and the factory is usually `async` with a dynamic import of the presenter
+  (a static one is an import cycle: the presenter imports its children's keys, which
+  extend its own). `CubeBuilder`, `Place.creator` and `Place.UNKNOWN` are deprecated.
+- `RootPresenter extends ApplicationPresenter`: calls `this.setPlaces([XxxKeys.place, ...])`
+  in the constructor (only the listed places can be reached by address; a repeated name
+  is warned about) and `kickStart(RootKeys.place)` at startup. `kickStart` calls the root's
   `applyParameters` with `initialization = true` and `last = true` EVEN when the address
   points somewhere deep, and then travels to the address. That is why the root, on
   initialization, rereads `historyManager.location` (the only legitimate rereading of the
@@ -186,7 +193,7 @@ history on every keystroke. Debounce and search stay in the presenter.
 ## 9. Services
 
 `SingletonServices` holds singletons with a lifecycle (`postConstruct`, `preDestroy`),
-started in the `MainPresenter` (`SingletonServices.start()`). Presenters take them as plain
+started in the `RootPresenter` (`SingletonServices.start()`). Presenters take them as plain
 references (`const api = OrdersApi.INSTANCE`), and the test registers a test double or
 does `vi.spyOn` on the method.
 

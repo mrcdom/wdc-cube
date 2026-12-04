@@ -1,12 +1,12 @@
 # Templates and patterns
 
 Templates taken from `wdc-cube/apps/cube-tutorial` and from a production application. Adapt the names
-to the project: first check what it calls `route-consts`, the keys base and the root presenter.
+to the project: first check what it calls the root keys (the keys base) and the root presenter.
 
 ## Contents
 
-1. Wiring: `route-consts.ts` and `routes.ts`
-2. The keys base
+1. Wiring: places declared by the keys, listed by the root
+2. The keys base: `RootKeys`
 3. A screen module, complete
 4. The view (Solid and React) and the registration
 5. Dialog as a place
@@ -21,69 +21,83 @@ to the project: first check what it calls `route-consts`, the keys base and the 
 
 ## 1. Wiring
 
-```ts
-// route-consts.ts - places only. Parameter and attribute NAMES do not live here.
-import { Place } from 'wdc-cube'
+There is no table of places and no route file. Each keys class declares its place, as
+`static readonly place`, from the place of the keys class it extends, and names the
+presenter that owns it. The tree of keys classes IS the tree of places, and the tree IS
+the URL: `#/orders/detail?ord-id=7`.
 
-export const Places = {
-    main: Place.ROOT,
-    orders: Place.UNKNOWN,
-    orderDetail: Place.UNKNOWN
+```ts
+// orders/orders.key.ts
+export class OrdersKeys extends RootKeys {
+    static readonly place = RootKeys.place.child('orders', async (app: RootPresenter) => {
+        const { OrdersPresenter } = await import('./orders.presenter')
+        return new OrdersPresenter(app)
+    })
+}
+
+// orders/detail/order-detail.key.ts
+export class OrderDetailKeys extends OrdersKeys {
+    static readonly place = OrdersKeys.place.child('detail', async (app: RootPresenter) => {
+        const { OrderDetailPresenter } = await import('./order-detail.presenter')
+        return new OrderDetailPresenter(app)
+    })
 }
 ```
 
-The names live in each `xxx.key.ts`, in a local table with the file's prefix (sections 2
-and 3). A global table (`ParamIds`, `AttrIds`) looks organized, but nobody checks it
-when naming, and two owners end up with the same name.
+`Parent.place.child(segment, factory)` gives the place `/segment` under the root and
+`parent/segment` further down. The factory is async with a DYNAMIC import on purpose: the
+presenter imports the keys of its children, and those extend its own keys, so a static
+import of the presenter in the keys module is an import cycle. Only `import type` of the
+root presenter is static.
 
 ```ts
-// routes.ts - the tree IS the URL: #/orders/detail?order=7
-const prepare = CubeBuilder.lazyBuild({
-    orders: {
-        presenter: Place.creator(OrdersPresenter, Places, 'orders'),
-        detail: {
-            presenter: Place.creator(OrderDetailPresenter, Places, 'orderDetail')
-        }
+// root.presenter.ts - the places an address can name, listed in the CONSTRUCTOR
+export class RootPresenter extends ApplicationPresenter<RootScope> {
+    public constructor(historyManager: HistoryManager) {
+        super(historyManager, new RootScope())
+        this.setPlaces([OrdersKeys.place, OrderDetailKeys.place])   // warns on a repeated name
     }
-})
 
-export function initializeRoutes() {
-    prepare()           // fills in the Place.UNKNOWN entries
-    return Places
+    initialize() {
+        this.kickStart(RootKeys.place).catch(LOG.caught)
+    }
 }
 ```
 
-`Place.creator(ctor, Places, 'name')` binds the presenter to the place and stores the place in
-`Places.name`. The same `ctor` can appear under two names (generic presenter).
+The list is read in the constructor, not at module load: by then every keys module has
+loaded. A place left out of `setPlaces` can still be flipped to from code, but an address
+naming it does not open.
+
+The parameter and attribute names live in each `xxx.key.ts`, in a local table with the
+file's prefix (sections 2 and 3). A global table (`ParamIds`, `AttrIds`) looks organized,
+but nobody checks it when naming, and two owners end up with the same name.
+
+`CubeBuilder.lazyBuild`, `Place.creator` and `Place.UNKNOWN` - the route table and the
+`Places` table it filled - are deprecated. In a project that still has them, a new place
+can be declared the new way next to the old ones:
+`this.setPlaces([...Object.values(Places), NewKeys.place])`.
 
 ## 2. The keys base
 
+`CubeKeys` (from `wdc-cube`) holds the app and the intent, starts the intent from the
+STATE when none is given (`app.newFlipIntent(this.place)`, asking each live presenter),
+reads `place` from the concrete class's OWN `static readonly place` (and throws if a
+subclass forgot to declare one), and offers `flip()`, `targetPlace` (where a redirect
+sent the intent), `intent` and `toString()`. The application's root keys extend it, hold
+the root place and carry the composition slots:
+
 ```ts
+// modules/root.key.ts
 /** Prefix for the names in this file - unique in the application. */
-const PREFIX = 'mn'
+const PREFIX = 'rt'
 
 const A = {
     parentSlot: `${PREFIX}a`,
     dialogSlot: `${PREFIX}b`
 } as const
 
-export class MainKeys {
-    protected _intent: FlipIntent
-    protected _app: Application
-
-    public constructor(app: Application, intent?: FlipIntent) {
-        this._app = app
-        // No intent: it is born from the STATE, asking each live presenter.
-        this._intent = intent ?? app.newFlipIntent(this.place)
-    }
-
-    /** `await OrdersKeys.of(app).flip()` - a trip starting from the current state. */
-    public static of<T extends MainKeys>(this: new (app: Application, intent?: FlipIntent) => T, app: Application): T {
-        return new this(app)
-    }
-
-    public get place() { return Places.main }
-    public flip() { return this._app.flipToIntent(this._intent) }
+export class RootKeys extends CubeKeys<RootPresenter> {
+    static readonly place = Place.ROOT
 
     // The slots: the only deliberate reuse of a name. Each level rewrites the SAME
     // entry so the next level fits in wherever it decides.
@@ -95,18 +109,30 @@ export class MainKeys {
 }
 ```
 
-Keys inherit down the tree: `MainKeys` → branch keys → screen keys. A parameter is declared
-once, in the owner's keys; whoever is deeper inherits it to READ it.
+Keys inherit down the tree: `RootKeys` → branch keys → screen keys, exactly as the places
+nest. A parameter is declared once, in the owner's keys; whoever is deeper inherits it to
+READ it.
+
+Going somewhere is `await new OrdersKeys(this.app).flip()`: with no intent, the trip
+starts from the current state.
 
 ## 3. A screen module
 
 ```
-modules/orders/
-  orders.key.ts
-  orders.scope.ts
-  orders.presenter.ts
-  index.ts            // exports scope and presenter to the renderer
+modules/
+  root.key.ts, root.presenter.ts, root.scope.ts, index.ts   // the root, directly in modules/
+  orders/
+    orders.key.ts
+    orders.scope.ts
+    orders.presenter.ts
+    index.ts            // exports scope and presenter to the renderer
+    detail/             // the place /orders/detail: folders mirror the place tree
+      order-detail.key.ts
+      ...
 ```
+
+The folder keeps the module's name even when the place's segment differs (`todo-mvc/` for
+`/todos`). The renderers nest their view folders the same way.
 
 ```ts
 // orders.key.ts
@@ -122,8 +148,11 @@ const P = {
 const STATUSES = ['open', 'paid', 'shipped'] as const
 export type OrderStatus = (typeof STATUSES)[number]
 
-export class OrdersKeys extends MainKeys {
-    public override get place() { return Places.orders }
+export class OrdersKeys extends RootKeys {
+    static readonly place = RootKeys.place.child('orders', async (app: RootPresenter) => {
+        const { OrdersPresenter } = await import('./orders.presenter')
+        return new OrdersPresenter(app)
+    })
 
     // Guard on READ: the address is outside input.
     public get status(): OrderStatus | undefined {
@@ -171,13 +200,13 @@ export class OrdersScope extends Scope {
 
 ```ts
 // orders.presenter.ts
-export class OrdersPresenter extends CubePresenter<MainPresenter, OrdersScope> {
+export class OrdersPresenter extends CubePresenter<RootPresenter, OrdersScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
     // The one piece of state outside the scope: it only ever counts up, and a failed
     // flip must not bring it back, or a late response would pass for a new one (rule 18).
     private pending = 0
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new OrdersScope())
     }
 
@@ -243,7 +272,7 @@ export class OrdersPresenter extends CubePresenter<MainPresenter, OrdersScope> {
         row.customer = item.customer
         row.total = formatMoney(item.total)
         row.onOpen = this.action(async () => {
-            const keys = OrderDetailKeys.of(this.app)   // starts from the state: the list comes back filtered
+            const keys = new OrderDetailKeys(this.app)  // starts from the state: the list comes back filtered
             keys.orderId = item.id
             keys.row = item                             // attribute: does not go into the URL
             await keys.flip()
@@ -277,7 +306,7 @@ export function OrdersView(props: ViewProps<OrdersScope>): JSX.Element {
 
 `useSolidScopes()` must run **before any scope exists** (import an
 `instrumentation.ts` as the first line of `main.tsx`); calling it later throws. The root is
-wired by hand: `<MainView scope={bindScope(presenter.scope)} />`. `ObservableArray` needs
+wired by hand: `<RootView scope={bindScope(presenter.scope)} />`. `ObservableArray` needs
 a spread in `<For each={[...props.scope.items]}>`.
 
 **React** (`wdc-cube-react`): the view is a class over `FCClass`, exported with
@@ -312,7 +341,7 @@ The slot draws whatever is in it: `<ViewSlot scope={props.scope.body} />`.
 The parent offers `dialogSlot`; the child publishes into it and **clears it on the way out**.
 
 ```ts
-export class OrderDetailPresenter extends CubePresenter<MainPresenter, OrderDetailScope> {
+export class OrderDetailPresenter extends CubePresenter<RootPresenter, OrderDetailScope> {
     private dialogSlot: ScopeSlot = NOOP_VOID
 
     public override release() {
@@ -332,7 +361,7 @@ export class OrderDetailPresenter extends CubePresenter<MainPresenter, OrderDeta
     }
 
     protected async onClose() {
-        await OrdersKeys.of(this.app).flip()   // back to the list as it was
+        await new OrdersKeys(this.app).flip()  // back to the list as it was
     }
 }
 ```
@@ -349,7 +378,7 @@ it is the OWNER of the parameters. List and detail stay siblings, and opening th
 not keep alive a list that is not showing.
 
 ```ts
-export class OrdersConceptPresenter extends CubePresenter<MainPresenter, ConceptScope> {
+export class OrdersConceptPresenter extends CubePresenter<RootPresenter, ConceptScope> {
     private at: OrdersWhere = { page: 1 }
 
     public override async applyParameters(intent: FlipIntent, initialization: boolean, last?: boolean) {
@@ -359,8 +388,8 @@ export class OrdersConceptPresenter extends CubePresenter<MainPresenter, Concept
 
         if (last) {
             // Stopping at the concept is not a state: go to the default composition.
-            // `redirect`, not `of`: this presenter has not been committed yet.
-            await this.app.flipToIntent(intent.redirect(Places.orderList))
+            // `redirect`, not new keys from the state: this presenter has not been committed yet.
+            await this.app.flipToIntent(intent.redirect(OrderListKeys.place))
             return false
         }
         return true
@@ -392,9 +421,9 @@ public override async applyParameters(intent: FlipIntent, initialization: boolea
     keys.owner = this                    // the screens inside find the guard through here
 
     if (!this.app.session) {
-        // `of()` in the middle of the flip, and that is correct: what matters from the intent in
-        // transit goes EXPLICITLY into `next`, and sign-in returns the person to the destination later.
-        await SignInKeys.of(this.app).withNext(intent).flip()
+        // Keys from the state in the middle of the flip, and that is correct: what matters from the
+        // intent in transit goes EXPLICITLY into `next`, and sign-in returns the person there later.
+        await new SignInKeys(this.app).withNext(intent).flip()
         return false                     // stops the walk
     }
     if (last) {
@@ -425,7 +454,8 @@ Whatever is OUTSIDE the guarded branch is public by construction: there is no wr
 ## 8. GENERIC presenter
 
 The same screen at two points of the tree (a detail reached from two different lists,
-each one seen by a different kind of user). The framework already allows it: two places with the same `ctor` are two instances.
+each one seen by a different kind of user). The framework already allows it: two places whose factories build
+the same presenter class are two instances.
 What it does not give you: the presenter does not receive its own place, and `applyParameters` receives the
 DESTINATION intent. That is why:
 
@@ -436,19 +466,21 @@ export interface DetailKeys { recordId: Id | undefined; parentSlot: ScopeSlot }
 
 export type DetailMount = {
     readonly section: string
-    keys(app: MainPresenter, intent: FlipIntent): DetailKeys
-    back(app: MainPresenter): Promise<void>
+    keys(app: RootPresenter, intent: FlipIntent): DetailKeys
+    back(app: RootPresenter): Promise<void>
 }
 
-export abstract class DetailPresenter extends CubePresenter<MainPresenter, DetailScope> {
+export abstract class DetailPresenter extends CubePresenter<RootPresenter, DetailScope> {
     protected abstract get mount(): DetailMount     // GETTER: exists before the base constructor
 }
 ```
 
 2. **Each mount lives in the folder of whoever hosts it** (`<list>/detail/`), extends the base
    and returns the descriptor from the getter.
-3. **Each mount's keys extend the list's keys and prove the contract with
-   `implements`.** Removing a parameter from a mount breaks the build.
+3. **Each mount's keys extend the list's keys, declare the mount's place
+   (`static readonly place = ListKeys.place.child('detail', factory)`, the factory building
+   that mount's subclass) and prove the contract with `implements`.** Removing a parameter
+   from a mount breaks the build.
 
 `mount` is an abstract getter, never a field or a factory: a subclass field only exists after the
 base constructor (`undefined` inside it), and a factory that reads a subclass field freezes
@@ -506,7 +538,7 @@ export interface SegmentPresenter<S extends Scope, K> {
 ```ts
 type Tab = 'summary' | 'items' | 'history'
 
-export class OrderPresenter extends CubePresenter<MainPresenter, OrderScope> {
+export class OrderPresenter extends CubePresenter<RootPresenter, OrderScope> {
     // Journaled, so a failed flip puts back which tabs were alive (rule 18 of the skill).
     private readonly tabs = Scope.property(this.scope, new Map<Tab, SegmentPresenter<Scope, OrderKeys>>())
 
@@ -534,7 +566,7 @@ export class OrderPresenter extends CubePresenter<MainPresenter, OrderScope> {
     }
 
     protected async onSelectTab(tab: Tab) {
-        await this.activate(tab, OrderKeys.of(this.app))   // same place: no flip
+        await this.activate(tab, new OrderKeys(this.app))  // same place: no flip
         this.updateHistory()                               // the identity changed
     }
 
@@ -660,8 +692,8 @@ a child dedicated to one module (the tabs in 9.2, the panels in 9.3) goes in the
 
 ```ts
 const history = new TestHistoryManager('/orders?status=paid&page=2')   // cold start
-const app = new MainPresenter(history)
-await app.kickStart(Places.main)
+const app = new RootPresenter(history)
+await app.kickStart(RootKeys.place)
 await settle()
 
 const scope = app.scope.body as OrdersScope

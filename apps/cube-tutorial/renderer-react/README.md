@@ -150,7 +150,7 @@ The modules below are split across the two packages: the presenter and scope in
 
 | Module | What to look at |
 | --- | --- |
-| [main](../presentation/src/modules/main) | The application shell. `MainPresenter` extends `ApplicationPresenter`: it owns the root scope, the body and dialog slots, and the global `alert()` used by every other presenter. |
+| [root](../presentation/src/modules/root.presenter.ts) | The application shell, directly in `modules/`. `RootPresenter` extends `ApplicationPresenter`: it lists the places with `setPlaces([...])`, owns the root scope, the body and dialog slots, and the global `alert()` used by every other presenter. |
 | [todo-mvc](../presentation/src/modules/todo-mvc) | The busiest module. Nested scopes (header, main, footer, per-item), `ObservableArray` for the item list, `onBeforeScopeUpdate()` computing derived state in one pass, update hints for debouncing, and filters and the stress toggle round-tripping through the URL (`?tm-showing=1`, `?tm-uid=-1`). |
 | [subscriptions](../presentation/src/modules/subscriptions) | Two places, one nested in the other. The detail place renders into the shell's *dialog* slot instead of the body, and carries a parameter (`?sd-site=1`) so the dialog survives a reload. |
 | [restricted](../presentation/src/modules/restricted) | The smallest presenter, showing slot chaining: it receives a parent slot and offers its own to whatever is deeper in the tree. Nothing is nested under it yet, so `#/restricted` renders the empty case. |
@@ -184,20 +184,23 @@ index.html                      Vite entry point (source, not a static asset)
 public/favicon.ico              genuine static assets
 vite.config.ts
 src/scripts/
-    main.tsx                    bootstraps services, views, routes, React root
+    main.tsx                    bootstraps services, views, React root
     modules/
         ViewCatalog.ts          registers every scope→view pair
+        index.ts, v-root.tsx    the root's views (v-root, v-body, v-alert)
         <module>/
             index.ts              registerViews for this module
             v-*.tsx               one file per view
             *.module.scss         styles, scoped per file
+            <child>/              the views of a nested place (subscriptions/detail/)
     styles/                     global stylesheet
 ```
 
 Views are prefixed `v-` and named after what they render, so a module folder
 reads as a list of screens. There is no `view/` level: the whole package is the
 view layer, so module names line up on both sides of the split —
-`./modules/todo-mvc` here holds what `wdc-cube-tutorial-presentation/todo-mvc` drives.
+`./modules/todo-mvc` here holds what `wdc-cube-tutorial-presentation/todo-mvc` drives,
+and folders nest as the places nest, on both sides.
 
 ## The patterns worth copying
 

@@ -35,7 +35,7 @@ app/
   no DOM. That is what proves the separation: if a presenter does not run there, it holds
   view concerns.
 - The renderer consumes the presentation as a workspace package, through subpaths
-  (`app-presentation/orders`, `app-presentation/main`), declared in the `exports` of its
+  (`app-presentation/orders`, `app-presentation/root`), declared in the `exports` of its
   `package.json`.
 - If the renderer reads the COMPILED presentation (`lib/`), the development script
   compiles before starting and keeps the compiler watching. Without that, a new view ends
@@ -56,13 +56,18 @@ presentation/src/
                  company picker, analysis panel). A sibling of modules/, not a child: a
                  component is not a module
   modules/
-    main/        the application presenter (Places.main = Place.ROOT)
+    root.key.ts       RootKeys: Place.ROOT, the slots, the base of every keys class
+    root.presenter.ts the application presenter: setPlaces([...]) lists the reachable places
+    root.scope.ts     (the root lives directly in modules/, not in a folder of its own)
     concrete/    one module per screen, AT THE POSITION WHERE IT APPEARS IN THE CUBE
     generic/     modules mounted at more than one point of the cube
-    route-consts.ts   Places - the wiring is not a module (the NAMES live in each *.key.ts)
-    routes.ts         the cube: the registered tree
   test/          tests with no DOM
 ```
+
+There is no route table: each `*.key.ts` declares its place
+(`static readonly place = Parent.place.child(segment, factory)`), so the folders, the keys
+classes and the places nest the same way. A folder keeps its module's name even when the
+place's segment is different.
 
 `infra/` is called that, and not `services/`, because nothing there knows what an order or
 a customer is. "Service" in the business sense is each subject's `.api.ts` (section 5).
@@ -165,9 +170,10 @@ orders/
 
 ```
 renderer-<view>/src/
-  main.tsx             startup: instrumentation, services, views, routes, codec, render
+  main.tsx             startup: instrumentation, services, views, codec, render
   instrumentation.ts   what needs to run before any scope exists
-  modules/             mirrors the presentation's modules, one per folder
+  modules/             mirrors the presentation's modules, one per folder, nested the same way
+    v-root.tsx         the root's views, directly in modules/
     orders/
       v-orders.tsx
       orders.module.scss

@@ -46,15 +46,22 @@ decorator plugin, and why it would break if it had to.
 ## The shape of an application
 
 ```ts
-class TodoPresenter extends CubePresenter<MainPresenter, TodoScope> {
+class TodoKeys extends RootKeys {
+    static readonly place = RootKeys.place.child('todos', async (app: RootPresenter) => {
+        const { TodoPresenter } = await import('./todo.presenter')
+        return new TodoPresenter(app)
+    })
+}
+
+class TodoPresenter extends CubePresenter<RootPresenter, TodoScope> {
     public override async applyParameters(intent: FlipIntent, initialization: boolean) {
         const keys = new TodoKeys(this.app, intent)
 
         if (initialization) {
             this.scope.actions.onClear = this.action(this.onClear)
-            this.parentSlot = keys.parentSlot
         }
 
+        this.parentSlot = keys.parentSlot
         this.parentSlot(this.scope)
         return true
     }
@@ -65,6 +72,14 @@ A presenter owns a scope and publishes it into the slot its parent offered.
 Navigation is a `FlipIntent` aimed at a `Place`; the address bar is derived from
 whatever state the presenters publish back, which is what makes deep links,
 reload and back/forward work without anyone handling them.
+
+Places are declared by the keys classes — subclasses of `CubeKeys` — each from the
+place of the keys it extends (`RootKeys` holds `Place.ROOT`), with `Place.child`
+and a factory for the presenter that owns it. The factory imports the presenter
+dynamically, because a presenter imports the keys of its children and those extend
+its own keys. The application presenter lists the places an address may name with
+`setPlaces([...])` and starts with `kickStart(RootKeys.place)`; going somewhere is
+`await new TodoKeys(app).flip()`.
 
 ## What is worth knowing
 
@@ -267,13 +282,19 @@ and the timestamp are already in the clear, so the increment is small.
 
 | Group | What |
 | --- | --- |
-| Navigation | `Place`, `FlipIntent`, `CubeBuilder` (`build`, `lazyBuild`), `HistoryManager`, `PageHistoryManager`, `HistoryCodec` |
+| Navigation | `Place`, `CubeKeys`, `FlipIntent`, `HistoryManager`, `PageHistoryManager`, `HistoryCodec` |
 | Presenters | `Presenter`, `CubePresenter`, `ApplicationPresenter`, `Application` |
 | Scopes | `Scope`, `ObservableArray`, `ScopeUtils`, `@Observable`, `@observe` |
 | Updates | `CallbackManager`, `ScopeUpdateManager` |
 | Views | `createViewRegistry`, `ScopeSlot` |
 | Utilities | `Logger`, `SingletonServices`, `ReflectionUtils`, the `NOOP_*` constants |
 | Types | `IPresenter`, `ICubePresenter`, `IUpdateManager`, `AlertSeverity`, `IScope` |
+
+**Deprecated, kept for existing applications:** `CubeBuilder` (`build`,
+`lazyBuild`), `Place.creator` and `Place.UNKNOWN` — the route table and the
+`Places` table it filled. A keys class declaring `static readonly place =
+Parent.place.child(segment, factory)` replaces all three, and `setPlaces` takes
+the list of those places.
 
 `wdc-cube/codec` is a separate entry point: `createHistoryCodec`, and the
 `HistoryKey`, `HistoryKeyVersion` and `HistoryCodecOptions` types. It is the only

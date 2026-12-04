@@ -47,9 +47,9 @@ decorator plugin, and why it would break if it had to.
 
 ```ts
 const history = new TestHistoryManager('/subscriptions/detail?sd-site=2')
-const app = new MainPresenter(history)
+const app = new RootPresenter(history)
 
-await app.kickStart(Places.main)
+await app.kickStart(RootKeys.place)
 await settle()
 
 expect(app.scope.dialog).toBeInstanceOf(SubscriptionsDetailScope)
@@ -113,7 +113,7 @@ only navigates then exercises the way back too, with no failure injected.
 
 ```ts
 const probe = UndoProbe.install(app, { mode: 'throw' })
-await app.flip(Places.todos) // rejects with an UndoProbeError naming what stayed changed
+await new TodoMvcKeys(app).flip() // rejects with an UndoProbeError naming what stayed changed
 ```
 
 `collect` mode (the default) keeps the findings in `probe.reports` instead.

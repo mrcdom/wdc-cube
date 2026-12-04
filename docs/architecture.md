@@ -23,21 +23,37 @@ technology means a second binding package, not a second framework.
 
 ## The place tree
 
-Places are declared as a tree, and each one may name the presenter that owns it:
+Places are declared as a tree, each one in the keys class of its screen, from the
+place of the keys class it extends, naming the presenter that owns it:
 
 ```ts
-CubeBuilder.lazyBuild({
-    todos: {
-        presenter: Place.creator(TodoMvcPresenter, Places, 'todos')
-    },
-    subscriptions: {
-        presenter: Place.creator(SubscriptionsPresenter, Places, 'subscriptions'),
+export class RootKeys extends CubeKeys<RootPresenter> {
+    static readonly place = Place.ROOT
+}
 
-        detail: {
-            presenter: Place.creator(SubscriptionsDetailPresenter, Places, 'subscriptionsDetail')
-        }
-    }
-})
+export class SubscriptionsKeys extends RootKeys {
+    static readonly place = RootKeys.place.child('subscriptions', async (app: RootPresenter) => {
+        const { SubscriptionsPresenter } = await import('./subscriptions.presenter')
+        return new SubscriptionsPresenter(app)
+    })
+}
+
+export class SubscriptionsDetailKeys extends SubscriptionsKeys {
+    static readonly place = SubscriptionsKeys.place.child('detail', async (app: RootPresenter) => {
+        const { SubscriptionsDetailPresenter } = await import('./subscriptions-detail.presenter')
+        return new SubscriptionsDetailPresenter(app)
+    })
+}
+```
+
+So the tree of keys classes is the tree of places, and no separate table can drift
+from it. The factory imports its presenter dynamically because the presenter
+imports the keys of its children, which extend its own keys: a static import would
+be a cycle. The application presenter lists the places an address may name, in its
+constructor:
+
+```ts
+this.setPlaces([TodoMvcKeys.place, SubscriptionsKeys.place, SubscriptionsDetailKeys.place, RestrictedKeys.place])
 ```
 
 A place knows its full path from the root, and that path is what a URL encodes.
@@ -124,6 +140,11 @@ const keys = new TodoMvcKeys(this.app, intent)
 keys.showing = ShowingOptions.ACTIVE   // writes `tm-showing`
 await keys.flip()                      // navigates
 ```
+
+Given no intent, a keys class starts one for its own place from where the
+application is now, so going somewhere is one line: `await new TodoMvcKeys(this.app).flip()`.
+During a flip, a presenter that sends the reader elsewhere redirects the intent in
+transit instead: `await this.app.flipToIntent(intent.redirect(SubscriptionsKeys.place))`.
 
 Only the keys class knows the parameter names. It declares them in a local table, and
 every name starts with a two-letter prefix that belongs to that file (`tm-` for the
@@ -357,7 +378,7 @@ should not have.
 
 **The view is replaceable.** [cube-tutorial/presentation](../apps/cube-tutorial/presentation)
 holds the example's places, presenters, scopes and services and does not import
-React — 24 files, all `.ts`, every external import from `wdc-cube`.
+React — 22 files, all `.ts`, every external import from `wdc-cube`.
 [cube-tutorial/renderer-react](../apps/cube-tutorial/renderer-react) holds the
 views. There are now four of those — React, Angular, custom elements and SolidJS
 — and each was added with the presentation layer untouched.
