@@ -41,3 +41,6 @@ overrides:
   '@hono/node-server@>=2 <2.1.6': ^2.1.6
   vite@<8.3.4: ^8.3.4
   zod@<4.6.6: ^4.6.6
+  # cross-spawn (Dependabot, Dec 2026): reached only through @angular/cli ->
+  # @modelcontextprotocol/sdk, a dev dependency of the Angular tutorial renderer.
+  cross-spawn@>=7 <7.1.0: ^7.1.2
