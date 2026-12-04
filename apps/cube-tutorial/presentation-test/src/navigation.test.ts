@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Logger } from 'wdc-cube'
 
-import { BodyScope, MainPresenter } from 'wdc-cube-tutorial-presentation/main'
+import { BodyScope, RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 import { SubscriptionsScope } from 'wdc-cube-tutorial-presentation/subscriptions'
 import { TodoMvcScope } from 'wdc-cube-tutorial-presentation/todo-mvc'
 
@@ -16,7 +16,7 @@ afterEach(() => {
 
 describe('navigation', () => {
     it('a cold start on a deep address flips there once, not twice', async () => {
-        const flips = vi.spyOn(MainPresenter.prototype, 'flipToIntent')
+        const flips = vi.spyOn(RootPresenter.prototype, 'flipToIntent')
 
         try {
             harness = await startTutorial('/subscriptions/detail?sd-site=2')
@@ -121,7 +121,7 @@ describe('main keys', () => {
     // The root presenter logs its keys on initialisation; without a toString on
     // the keys the line read "Initialized([object Object])".
     it('name the address in the initialisation log', async () => {
-        const log = Logger.get('MainPresenter')
+        const log = Logger.get('RootPresenter')
         const previous = log.info
         const info = vi.fn()
         log.info = info

@@ -9,12 +9,23 @@
 /* oxlint-disable typescript/no-explicit-any */
 
 import { Scope } from '../Scope.js'
+import { ScopeJournal } from '../ScopeJournal.js'
 
 export type GenericObject = Record<string | symbol, unknown>
 
 export type FieldMetadata = {
     key: string
     type: unknown
+    /** A value a failed flip leaves as the flip set it: see `observe({ kept: true })`. */
+    kept?: boolean
+}
+
+export type ObservedPropertyOptions = {
+    /**
+     * Left out of the journal a flip keeps: a failed flip leaves it as it was set.
+     * For what is said to the user rather than part of the composition.
+     */
+    kept?: boolean
 }
 
 const COPY_INITIAL_VALUES_ACTION: symbol = Symbol('wdc-cube:initializeValues')
@@ -38,14 +49,14 @@ export type ScopeInstrumentation = (prototype: GenericObject, fields: FieldMetad
  * change *means* is worth keeping in one place even when what it *notifies* is
  * not.
  */
-export function observedProperty(key: string): PropertyDescriptor {
-    return buildObservedProperty(key)
+export function observedProperty(key: string, options?: ObservedPropertyOptions): PropertyDescriptor {
+    return buildObservedProperty(key, options?.kept === true)
 }
 
 /** What the framework does when nothing takes over. */
 export const defaultInstrumentation: ScopeInstrumentation = (prototype, fields) => {
     for (const field of fields) {
-        Reflect.defineProperty(prototype, field.key, observedProperty(field.key))
+        Reflect.defineProperty(prototype, field.key, observedProperty(field.key, field))
     }
 }
 
@@ -139,7 +150,7 @@ Observable.setInstrumentation = (next: ScopeInstrumentation = defaultInstrumenta
     instrumentation = next
 }
 
-function buildObservedProperty(key: string): PropertyDescriptor {
+function buildObservedProperty(key: string, kept: boolean): PropertyDescriptor {
     const privateKey = Symbol(key)
     return {
         configurable: false,
@@ -148,7 +159,24 @@ function buildObservedProperty(key: string): PropertyDescriptor {
             return this[privateKey]
         },
         set: function (this: Record<string | symbol, unknown>, newValue: unknown) {
-            if (this[privateKey] !== newValue) {
+            const oldValue = this[privateKey]
+            if (oldValue !== newValue) {
+                const journal = kept ? undefined : ScopeJournal.active
+                if (journal) {
+                    // Put back through the public accessor, so whoever instrumented
+                    // it (a Solid signal) hears of the value coming back.
+                    journal.record(
+                        this,
+                        privateKey,
+                        oldValue,
+                        newValue,
+                        () => this[privateKey],
+                        (value) => {
+                            this[key] = value
+                        }
+                    )
+                }
+
                 this[privateKey] = newValue
                 const scope = this as unknown as Scope
                 scope.update(scope)

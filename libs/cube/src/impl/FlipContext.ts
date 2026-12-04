@@ -12,6 +12,7 @@ import { Place } from './Place.js'
 import { FlipIntent } from './FlipIntent.js'
 import { Application } from './Application.js'
 import { CubePresenterInternals } from './CubePresenter.js'
+import { ScopeJournal } from './ScopeJournal.js'
 
 import type { ICubePresenter } from './IPresenter.js'
 
@@ -25,7 +26,16 @@ export class FlipContext {
     private __level: number
     private __cycleDetectionMap: Map<string, number>
     private __acceptedPlace?: Place
-    private __restoring = false
+    private __rollingBack = false
+
+    /** The presenters of the composition this attempt left, which a failure keeps. */
+    private readonly __sourcePresenters: Set<ICubePresenter>
+
+    /** What the attempt has to do once it is committed, and never if it fails. */
+    private readonly __effects: Array<() => unknown> = []
+
+    /** What the attempt changed in the scopes, to put back if it fails. */
+    public readonly journal = new ScopeJournal()
 
     public constructor(app: Application, targetIntent: FlipIntent) {
         this.__app = app
@@ -36,6 +46,7 @@ export class FlipContext {
         this.__targetIntent = targetIntent
         this.__cycleDetectionMap.set(this.targetIntent.place.pathName, 1)
         this.extractPresenters(this.__presenterMap, this.__sourceIntent.place.path)
+        this.__sourcePresenters = new Set(this.__presenterMap.values())
     }
 
     public get targetIntent(): FlipIntent {
@@ -80,13 +91,19 @@ export class FlipContext {
         }
     }
 
-    /**
-     * Whether this attempt has failed and {@link rollback} is putting the source
-     * back. A flip asked for now is not part of this attempt: see
-     * `Application.doFlipToNewPlace`.
-     */
-    public get restoring(): boolean {
-        return this.__restoring
+    /** Whether this attempt has failed and {@link rollback} is undoing it. */
+    public get rollingBack(): boolean {
+        return this.__rollingBack
+    }
+
+    /** Keeps `effect` to run once this attempt is committed. */
+    public defer(effect: () => unknown): void {
+        this.__effects.push(effect)
+    }
+
+    /** Hands over the effects kept for the commit, and forgets them. */
+    public takeEffects(): Array<() => unknown> {
+        return this.__effects.splice(0, this.__effects.length)
     }
 
     public get level(): number {
@@ -116,8 +133,14 @@ export class FlipContext {
 
             if (presenter) {
                 result = await presenter.applyParameters(this.__targetIntent, false, latest)
-            } else if (place.presenterCtor) {
-                const presenter = new place.presenterCtor(this.__app)
+            } else if (place.presenterFactory) {
+                const presenter = await place.presenterFactory(this.__app)
+                if (this.__level !== atLevel) {
+                    // Redirected while the presenter's code was loading: it is not
+                    // part of this composition any more.
+                    this.releasePresenters(new Map([[place.id, presenter]]))
+                    return false
+                }
                 this.__presenterMap.set(place.id, presenter)
                 result = await presenter.applyParameters(this.__targetIntent, true, latest)
                 presenter.update()
@@ -136,42 +159,37 @@ export class FlipContext {
     }
 
     /**
-     * Puts the presenters of the source place back the way they were, root to
-     * leaf, and releases the ones this attempt created.
+     * Undoes this attempt, leaving the composition it started from exactly as it was.
      *
-     * Each restoration is awaited before the next one starts, so a parent has
-     * handed out its slots again before its child looks for them. A restoration
-     * that fails is reported and the others still run: this is already the
-     * error path, and the error the caller sees is the one that started it.
+     * The presenters the attempt created are released, deepest first; then every
+     * value the attempt changed in the scopes, and still holds, is put back, last
+     * change first. What those releases write is undone along with the rest. The
+     * effects kept for the commit are dropped.
+     *
+     * No presenter of the source is asked to apply anything: the way back runs none
+     * of the source's rules, requests or redirects, and so cannot fail on them, nor
+     * end anywhere but where the attempt began.
      */
-    public async rollback(): Promise<void> {
-        this.__restoring = true
-
-        for (const place of this.__sourceIntent.place.path) {
-            if (place.id !== -1) {
-                const presenter = this.__presenterMap.get(place.id)
-
-                this.__presenterMap.delete(place.id)
-
-                if (presenter != null) {
-                    try {
-                        await presenter.applyParameters(this.__sourceIntent, false, place === this.__sourceIntent.place)
-                    } catch (caught) {
-                        LOG.error(`Restoring presenter for place=${place.toString()}`, caught)
-                    }
-                } else {
-                    LOG.warn(`Missing presenter for ID=${place.id}`)
+    public rollback(): void {
+        this.__rollingBack = true
+        try {
+            const created = new Map<number, ICubePresenter>()
+            for (const [id, presenter] of this.__presenterMap) {
+                if (!this.__sourcePresenters.has(presenter)) {
+                    created.set(id, presenter)
                 }
             }
-        }
-
-        if (this.__presenterMap.size > 0) {
-            this.releasePresenters(this.__presenterMap)
             this.__presenterMap.clear()
+            this.releasePresenters(created)
+
+            this.journal.undo()
+        } finally {
+            this.__effects.length = 0
         }
     }
 
     public commit(newPresenterMap: Map<number, ICubePresenter>) {
+        this.journal.discard()
         newPresenterMap.clear()
 
         // Keep only presenters belonging to the place this attempt reached

@@ -4,19 +4,18 @@ import { PageHistoryManager } from 'wdc-cube'
 
 import './styles/index.scss'
 
-import { initializeRoutes, registerServices } from 'wdc-cube-tutorial-presentation'
-import { MainPresenter } from 'wdc-cube-tutorial-presentation/main'
+import { registerServices } from 'wdc-cube-tutorial-presentation'
+import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 import { registerAllViews } from './modules/ViewCatalog'
-import { MainView } from './modules/main'
+import { RootView } from './modules'
 
 registerServices()
 registerAllViews()
-initializeRoutes()
 
-const MainPresenterFactory = () => new MainPresenter(new PageHistoryManager(true))
+const RootPresenterFactory = () => new RootPresenter(new PageHistoryManager(true))
 
 function App() {
-    const presenter = React.useMemo(() => MainPresenterFactory(), [])
+    const presenter = React.useMemo(() => RootPresenterFactory(), [])
 
     React.useEffect(() => {
         const handleOnComponentWillUnmount = presenter.initialize()
@@ -25,7 +24,7 @@ function App() {
         }
     }, [presenter])
 
-    return <MainView scope={presenter.scope} />
+    return <RootView scope={presenter.scope} />
 }
 
 const rootElm = document.getElementById('root')

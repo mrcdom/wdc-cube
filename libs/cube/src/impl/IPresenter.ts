@@ -9,6 +9,7 @@
 import { Place } from './Place.js'
 import { FlipIntent, ValidParamTypes } from './FlipIntent.js'
 import { Scope, ScopeConstructor } from './Scope.js'
+import { ActionQueue } from './ActionQueue.js'
 
 export type AlertSeverity = 'error' | 'success' | 'info' | 'warning'
 
@@ -77,29 +78,59 @@ export interface ICubePresenter extends IPresenter {
 export function mkAction<T extends (...args: any[]) => any>(me: IPresenter, fn: T): T {
     const fnName = `${me.constructor.name}.${fn.name}`
 
+    // A turn of its own: it waits for whatever is running - a flip included - and is
+    // dropped if its presenter was released meanwhile. See ActionQueue.
     const actionFn = function (...args: any[]) {
-        try {
-            const result = fn.call(me, ...args) as unknown
-
-            // Asynchronous action: chained so the rejection is handled here and
-            // the caller is not left holding a rejected promise with no handler
-            if (isPromiseLike(result)) {
-                return (result as Promise<unknown>)
-                    .catch((caught) => actionOnCatch(me, fnName, caught))
-                    .finally(() => actionOnFinally(me))
-            }
-
-            // Synchronous action
-            actionOnFinally(me)
-            return result
-        } catch (caught) {
-            actionOnCatch(me, fnName, caught)
-            actionOnFinally(me)
-            return undefined
-        }
+        return ActionQueue.singleton().run(me, fnName, () => runGuarded(me, fnName, fn, args))
     }
 
     return actionFn as unknown as T
+}
+
+/**
+ * Waits for `answer` outside the turns, then applies it as an action: in its own turn,
+ * after any flip in progress, and not at all if the presenter was released meanwhile.
+ * A rejection goes to `fail` the same way, or is reported through `unexpected`.
+ */
+export function deliverAnswer<T>(
+    me: IPresenter,
+    answer: PromiseLike<T>,
+    apply: (value: T) => unknown,
+    fail?: (caught: unknown) => unknown
+): Promise<void> {
+    const name = `${me.constructor.name}.deliver`
+    const queue = ActionQueue.singleton()
+    return Promise.resolve(answer).then(
+        async (value) => {
+            await queue.run(me, name, () => runGuarded(me, name, apply, [value]))
+        },
+        async (caught: unknown) => {
+            const handle = fail ?? ((error: unknown) => actionOnCatch(me, name, error))
+            await queue.run(me, name, () => runGuarded(me, name, handle, [caught]))
+        }
+    )
+}
+
+function runGuarded(me: IPresenter, fnName: string, fn: (...args: any[]) => any, args: any[]) {
+    try {
+        const result = fn.call(me, ...args) as unknown
+
+        // Asynchronous action: chained so the rejection is handled here and
+        // the caller is not left holding a rejected promise with no handler
+        if (isPromiseLike(result)) {
+            return (result as Promise<unknown>)
+                .catch((caught) => actionOnCatch(me, fnName, caught))
+                .finally(() => actionOnFinally(me))
+        }
+
+        // Synchronous action
+        actionOnFinally(me)
+        return result
+    } catch (caught) {
+        actionOnCatch(me, fnName, caught)
+        actionOnFinally(me)
+        return undefined
+    }
 }
 
 export function isPromiseLike(value: unknown): value is Promise<unknown> {

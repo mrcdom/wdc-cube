@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ScopeUpdateRecorder } from 'wdc-cube-test'
 import { TutorialService } from 'wdc-cube-tutorial-presentation'
-import { MainPresenter } from 'wdc-cube-tutorial-presentation/main'
+import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 import { ShowingOptions, TodoMvcScope } from 'wdc-cube-tutorial-presentation/todo-mvc'
 
 import { holdCalls, startTutorial, type Harness } from './harness'
@@ -206,6 +206,28 @@ describe('todo-mvc', () => {
             expect(todos(harness).main?.clock).toBeUndefined()
         })
 
+        // The presenter stays on the path and only its list changes, which is where a
+        // failed flip used to leave the new list's id behind in a private field. The
+        // harness rehearses each of these flips and fails the test if the way back
+        // does not restore everything.
+        it('switches lists when the address changes, keeping the presenter', async () => {
+            harness = await startTutorial('/todos')
+            const presenter = harness.app.getPresenter(harness.app.lastPlace)
+
+            await harness.app.flipToIntentString('/todos?tm-uid=-1')
+            await harness.settle()
+            expect(harness.app.getPresenter(harness.app.lastPlace)).toBe(presenter)
+            expect(todos(harness).stressMode).toEqual(true)
+            expect(todos(harness).main?.items.length).toEqual(1000)
+            expect(harness.history.token).toEqual('/todos?tm-uid=-1')
+
+            await harness.app.flipToIntentString('/todos')
+            await harness.settle()
+            expect(todos(harness).stressMode).toEqual(false)
+            expect(todos(harness).main?.items.length).toEqual(5)
+            expect(todos(harness).main?.clock).toBeUndefined()
+        })
+
         // Regression, and the reason the Angular binding needed a framework fix:
         // a base update used to discard the nested scopes recorded alongside it,
         // on the assumption that redrawing a root redraws everything under it.
@@ -279,7 +301,7 @@ describe('todo-mvc', () => {
         // Flipping to the place already on screen would redo the composition for nothing.
         it('switches without flipping to itself', async () => {
             harness = await startTutorial('/todos')
-            const flips = vi.spyOn(MainPresenter.prototype, 'flipToIntent')
+            const flips = vi.spyOn(RootPresenter.prototype, 'flipToIntent')
 
             try {
                 await todos(harness).actions.onToggleStress()

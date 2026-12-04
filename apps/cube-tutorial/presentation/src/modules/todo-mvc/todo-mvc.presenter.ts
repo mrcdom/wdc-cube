@@ -2,9 +2,9 @@
  * Based on https://todomvc.com/examples/react
  */
 
-import { Logger, CubePresenter, ScopeSlot, FlipIntent, ObservableArray, NOOP_VOID } from 'wdc-cube'
+import { Logger, CubePresenter, ScopeSlot, FlipIntent, ObservableArray, NOOP_VOID, Scope, untracked } from 'wdc-cube'
 import { TutorialService, type TodoType } from '../../services/TutorialService'
-import { MainPresenter } from '../main/main.presenter'
+import { RootPresenter } from '../root.presenter'
 import { TodoMvcKeys } from './todo-mvc.key'
 import {
     TodoMvcScope,
@@ -26,7 +26,7 @@ const tutorialService = TutorialService.INSTANCE
 
 // :: Presentation
 
-export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope> {
+export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
 
     private readonly headerScope = new HeaderScope()
@@ -39,9 +39,16 @@ export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope>
 
     private readonly itemScopes: ObservableArray<ItemScope>
 
-    private userId = 0
+    /**
+     * Which list is on screen. Journaled rather than a private field: a flip changes
+     * it, and a flip that fails has to put it back (rule 18 of the cube skill).
+     */
+    private readonly userId = Scope.property<number>(this.scope, 0)
 
-    /** Bumped on every load: a response that is no longer the latest stays silent. */
+    /**
+     * Bumped on every load: a response that is no longer the latest stays silent. Private
+     * and never put back by a failed flip, which would hand the same token out twice.
+     */
     private pending = 0
 
     // ReturnType<typeof setInterval> rather than number or NodeJS.Timeout: this
@@ -53,7 +60,7 @@ export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope>
     // triggered from within onHeaderSyncInputKeyDown
     private readonly addItem = this.action(this.onAddItem)
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new TodoMvcScope())
 
         this.itemScopes = new ObservableArray<ItemScope>(this.mainScope)
@@ -107,8 +114,11 @@ export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope>
 
         // Loaded in parallel: nothing below this place needs the list, and waiting here
         // would hold the flip open, so a click meanwhile would publish the old address.
-        if (initialization || keys.userId !== this.userId) {
-            this.showUser(keys.userId).catch((caught) => this.app.unexpected('Loading the to-do list', caught))
+        if (initialization || keys.userId !== this.userId()) {
+            // The list asked for goes into the scope now, so a failed flip puts it back.
+            // The clock and the load wait for the commit, which a failed flip never reaches.
+            this.showUser(keys.userId)
+            this.afterCommit(() => this.startUser())
         }
 
         if (initialization) {
@@ -121,32 +131,48 @@ export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope>
     public override publishParameters(intent: FlipIntent): void {
         const keys = new TodoMvcKeys(this.app, intent)
         keys.showing = this.footerScope.showing
-        keys.userId = this.userId
+        keys.userId = this.userId()
     }
 
-    private async showUser(userId: number) {
-        this.userId = userId
+    /** Says which list is on screen. State only: what it sets, a failed flip puts back. */
+    private showUser(userId: number) {
+        this.userId(userId)
         this.scope.stressMode = userId < 0
-
-        if (userId < 0) {
-            this.mainScope.clock = this.clockScope
-            if (!this.clockUpdateHandler) {
-                this.clockUpdateHandler = setInterval(this.handleClockUpdate.bind(this), 1000)
-            }
-        } else {
-            this.mainScope.clock = undefined
-            if (this.clockUpdateHandler) {
-                clearInterval(this.clockUpdateHandler)
-                this.clockUpdateHandler = undefined
-            }
-        }
-
-        await this.loadData()
+        this.mainScope.clock = userId < 0 ? this.clockScope : undefined
     }
 
+    /** What follows the list on screen, and a failed flip could not take back. */
+    private startUser() {
+        this.syncClock()
+
+        // Nothing in the flip waits for this load, so its answer is delivered: applied
+        // in a turn of its own, after any flip in progress, and dropped if this
+        // presenter was released meanwhile.
+        const token = ++this.pending
+        void this.deliver(
+            tutorialService.fetchTodos(this.userId()),
+            (todos) => this.showTodos(token, todos),
+            (caught) => this.app.unexpected('Loading the to-do list', caught)
+        )
+    }
+
+    /** The clock ticks only for the stress list. */
+    private syncClock() {
+        if (this.scope.stressMode && !this.clockUpdateHandler) {
+            this.clockUpdateHandler = setInterval(this.handleClockUpdate.bind(this), 1000)
+        } else if (!this.scope.stressMode && this.clockUpdateHandler) {
+            clearInterval(this.clockUpdateHandler)
+            this.clockUpdateHandler = undefined
+        }
+    }
+
+    /** Within an action, which holds the turn while it waits: the answer is written directly. */
     private async loadData() {
         const token = ++this.pending
-        const todos = await tutorialService.fetchTodos(this.userId)
+        this.showTodos(token, await tutorialService.fetchTodos(this.userId()))
+    }
+
+    private showTodos(token: number, todos: TodoType[]) {
         if (token !== this.pending) {
             return
         }
@@ -189,17 +215,20 @@ export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope>
         item.actions.onDestroy = this.action(this.onItemDestroy.bind(this, item))
     }
 
+    // A tick is not a flip's to take back, so it is written outside the journal.
     protected async handleClockUpdate() {
-        this.clockScope.date = new Date()
+        untracked(() => (this.clockScope.date = new Date()))
     }
 
+    // What the user types is written outside the journal: a flip that fails meanwhile
+    // must not take it back.
     protected onHeaderSyncInputChange(value: string) {
-        this.headerScope.inputValue = value
+        untracked(() => (this.headerScope.inputValue = value))
     }
 
     protected onHeaderSyncInputKeyDown(event: KeyDownEvent) {
         if (event.code === 'Escape') {
-            this.headerScope.inputValue = ''
+            untracked(() => (this.headerScope.inputValue = ''))
             return
         }
 
@@ -211,7 +240,7 @@ export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope>
 
         const trimVal = this.headerScope.inputValue.trim()
 
-        this.headerScope.inputValue = ''
+        untracked(() => (this.headerScope.inputValue = ''))
 
         if (trimVal) {
             this.addItem(trimVal)
@@ -236,7 +265,9 @@ export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope>
      * than flipping to itself: the mode still lands in the URL, and a reload keeps it.
      */
     protected async onToggleStress() {
-        await this.showUser(this.userId < 0 ? 0 : -1)
+        this.showUser(this.userId() < 0 ? 0 : -1)
+        this.syncClock()
+        await this.loadData()
         this.updateHistory()
     }
 

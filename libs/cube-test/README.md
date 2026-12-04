@@ -47,9 +47,9 @@ decorator plugin, and why it would break if it had to.
 
 ```ts
 const history = new TestHistoryManager('/subscriptions/detail?sd-site=2')
-const app = new MainPresenter(history)
+const app = new RootPresenter(history)
 
-await app.kickStart(Places.main)
+await app.kickStart(RootKeys.place)
 await settle()
 
 expect(app.scope.dialog).toBeInstanceOf(SubscriptionsDetailScope)
@@ -103,6 +103,24 @@ wrong thing.
 scopes it marks, and which it leaves alone, is part of the presentation layer's
 behaviour rather than any view's: it is the only way to state "editing one item
 redrew that item and not the other nine hundred" without rendering anything.
+
+**`UndoProbe.install(app, options)`** — checks that a failed flip leaves the
+application exactly as it was. Before every top-level flip it rehearses that
+flip: runs it up to its commit, fails it there, rolls it back, and compares what
+the live presenters hold before and after, field by field. Whatever did not come
+back is reported with its path (`TodoMvcPresenter.userId: 1 -> 2`). A test that
+only navigates then exercises the way back too, with no failure injected.
+
+```ts
+const probe = UndoProbe.install(app, { mode: 'throw' })
+await new TodoMvcKeys(app).flip() // rejects with an UndoProbeError naming what stayed changed
+```
+
+`collect` mode (the default) keeps the findings in `probe.reports` instead.
+Services and other objects that are not the composition go in `stopAt`, and are
+compared by identity rather than looked into. A rehearsal runs the presenters'
+`applyParameters` once more, so a test that counts requests sees them twice while
+a probe is installed.
 
 ## What this does not cover
 

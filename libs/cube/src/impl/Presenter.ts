@@ -10,7 +10,14 @@ import { Logger } from './utils/Logger.js'
 import { NOOP_VOID } from './utils/EmptyFunctions.js'
 import { Scope, ScopeConstructor } from './Scope.js'
 import { CallbackManager } from './CallbackManager.js'
-import { type IPresenterOwner, type IUpdateManager, type IPresenter, AlertSeverity, mkAction } from './IPresenter.js'
+import {
+    type IPresenterOwner,
+    type IUpdateManager,
+    type IPresenter,
+    AlertSeverity,
+    mkAction,
+    deliverAnswer
+} from './IPresenter.js'
 
 const LOG = Logger.get('Presenter')
 
@@ -114,6 +121,19 @@ export class Presenter<S extends Scope, OWNER extends IPresenterOwner = IPresent
     // oxlint-disable-next-line typescript/no-explicit-any
     public action<P extends IPresenter, T extends (...args: any[]) => any>(fn: T, owner: P | null = null): T {
         return mkAction(this, (owner ? fn.bind(owner) : fn.bind(this)) as T)
+    }
+
+    /**
+     * Applies a service's answer as an action: once it arrives, in its own turn, after
+     * any flip in progress, and not at all if this presenter was released meanwhile.
+     * For a request nothing in the flip waits for; one the flip awaits writes directly.
+     */
+    public deliver<T>(
+        answer: PromiseLike<T>,
+        apply: (value: T) => unknown,
+        fail?: (caught: unknown) => unknown
+    ): Promise<void> {
+        return deliverAnswer(this, answer, apply, fail)
     }
 
     protected doUpdate(optionalScope?: Scope) {

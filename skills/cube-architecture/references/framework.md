@@ -60,12 +60,27 @@ decorator plugin in Babel BREAKS it.
 
 ## 3. Navigation and lifecycle
 
-- `flipToIntent(intent)` is the only way to navigate. `this.flip(Places.x)` is the
+- `flipToIntent(intent)` is the only way to navigate. `await new XxxKeys(app).flip()` is
+  the usual form (keys with no intent start one from the state); `this.flip(place)` is the
   shortcut without parameters. The browser's Back arrives through the `HistoryManager` and
   takes the same path.
 - `applyParameters(intent, initialization, last)`: called on each place of the path, from
   the root to the leaf. Returning `false` stops the walk.
-- Commit: whoever is on the new path stays; the rest get `release()`. Rollback on failure.
+- Commit: whoever is on the new path stays; the rest get `release()`.
+- Failure: the flip rejects to whoever asked, and the composition is EXACTLY what it was.
+  The presenters the attempt created are released; every observed value it changed
+  (`@observe`, `Scope.property`, `ObservableArray`) is put back from a journal. No
+  `applyParameters` runs on the way back. Rule 18 of the skill says what this asks of a
+  presenter.
+- `this.afterCommit(effect)`: runs once the flip in progress commits, never if it fails, at
+  once when none is running. For what a failure could not take back.
+- `@observe({ kept: true })`: a value a failed flip leaves as set (a notice for the user).
+- `untracked(() => write)`: a write outside the journal (what the user types, mirrored by a
+  view handler), which a failed flip in the meantime does not take back.
+- Turns: a guarded action, a move in the history and `this.deliver(answer, apply, fail?)`
+  run one at a time. A flip runs inside the turn that asked for it; what arrives meanwhile
+  waits, and is dropped if its presenter was released. An action never awaits another
+  action. Rule 19 of the skill.
 - `publishParameters(intent)`: each live presenter writes what it shows. The URL is the sum.
 - `this.updateHistory()`: republishes the URL from the state, without navigating. It is
   what you call after changing the state of your own place.
@@ -74,8 +89,14 @@ decorator plugin in Babel BREAKS it.
 - `app.newFlipIntent(place)`: a new intent already filled in by the live presenters.
 - `app.lastPlace`, `app.hasNavigated`: where you came from, and whether there has been a
   navigation yet (false on cold start).
-- `MainPresenter extends ApplicationPresenter`: calls `this.setPlaces(Places)` in the
-  constructor and `kickStart(Places.main)` at startup. `kickStart` calls the root's
+- Places are declared by the keys classes (`CubeKeys` subclasses):
+  `static readonly place = Parent.place.child(segment, factory)`, where the root keys hold
+  `Place.ROOT` and the factory is usually `async` with a dynamic import of the presenter
+  (a static one is an import cycle: the presenter imports its children's keys, which
+  extend its own). `CubeBuilder`, `Place.creator` and `Place.UNKNOWN` are deprecated.
+- `RootPresenter extends ApplicationPresenter`: calls `this.setPlaces([XxxKeys.place, ...])`
+  in the constructor (only the listed places can be reached by address; a repeated name
+  is warned about) and `kickStart(RootKeys.place)` at startup. `kickStart` calls the root's
   `applyParameters` with `initialization = true` and `last = true` EVEN when the address
   points somewhere deep, and then travels to the address. That is why the root, on
   initialization, rereads `historyManager.location` (the only legitimate rereading of the
@@ -176,7 +197,7 @@ history on every keystroke. Debounce and search stay in the presenter.
 ## 9. Services
 
 `SingletonServices` holds singletons with a lifecycle (`postConstruct`, `preDestroy`),
-started in the `MainPresenter` (`SingletonServices.start()`). Presenters take them as plain
+started in the `RootPresenter` (`SingletonServices.start()`). Presenters take them as plain
 references (`const api = OrdersApi.INSTANCE`), and the test registers a test double or
 does `vi.spyOn` on the method.
 

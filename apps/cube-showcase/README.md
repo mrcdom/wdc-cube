@@ -96,7 +96,7 @@ project, the people and the issues leave together.
 
 ## Things to look at
 
-**The dashboard** ([`dashboard.presenter.ts`](presentation/src/modules/dashboard/dashboard.presenter.ts)).
+**The dashboard** ([`dashboard.presenter.ts`](presentation/src/modules/project/dashboard/dashboard.presenter.ts)).
 Every figure is arithmetic over the issues, done in the presenter — including the
 geometry of the ring, which arrives as an arc rather than as five numbers a view
 would have to turn into one. A chart a view computes is a rule about the data
@@ -108,7 +108,7 @@ appearance is not a fact about a project, and the palette lives in the renderer.
 Every figure is also a link, which is only possible because the filter it opens
 is a place. The dashboard hands nothing over; it names where to go.
 
-**The table** ([`v-issues-table.tsx`](renderer-solid/src/scripts/modules/issues/v-issues-table.tsx)).
+**The table** ([`v-issues-table.tsx`](renderer-solid/src/scripts/modules/project/issues/v-issues-table.tsx)).
 TanStack Table v9 is the hard case, because it arrives wanting to own exactly
 what the architecture says belongs elsewhere: the sort, the page, the filters. So
 it is told not to. It gets `rowSortingFeature` *without* a sorted row model — it
@@ -117,7 +117,7 @@ and pagination is not asked for at all. What it does is what it is good at:
 column definitions, header groups, cell rendering. What it does not do is
 remember anything, because a sorted table has to be a link.
 
-**The board** ([`dnd.ts`](renderer-solid/src/scripts/modules/issues/dnd.ts)).
+**The board** ([`dnd.ts`](renderer-solid/src/scripts/modules/project/issues/dnd.ts)).
 Dragging is `@atlaskit/pragmatic-drag-and-drop`, and what crosses into the
 presenter is an issue's id and a column's state — a fact about the data, not
 about pointers. The row moves before the request is answered and moves back if it
@@ -125,7 +125,7 @@ fails, because the board is the one screen where the reader's hand is already
 committed.
 
 **Moving without navigating**
-([`issues.presenter.ts`](presentation/src/modules/issues/issues.presenter.ts)).
+([`issues.presenter.ts`](presentation/src/modules/project/issues/issues.presenter.ts)).
 Pressing `Board` does not leave the issue list, so there is nothing to flip to.
 The presenter changes its own state and calls `updateHistory`, which rebuilds the
 address from every live presenter and pushes it — so Back still works, without
@@ -137,7 +137,7 @@ at once and the second one asked for is not always the second one back, so every
 fetch takes a token and an overtaken answer says nothing.
 
 **Sealing the address**
-([`main.presenter.ts`](presentation/src/modules/main/main.presenter.ts)).
+([`root.presenter.ts`](presentation/src/modules/root.presenter.ts)).
 The lock in the sidebar installs `wdc-cube/codec` on the running application, and
 the query collapses into one opaque parameter. Navigate with it on, press Back,
 turn it off: the addresses are the same addresses, and the presenters never learn

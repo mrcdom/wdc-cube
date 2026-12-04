@@ -1,13 +1,13 @@
-import { CubePresenter, FlipIntent, Logger, Place } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, Place, Scope } from 'wdc-cube'
 
 import type { Id, Member, Project } from '../../domain'
 import { ShowcaseService } from '../../services'
-import { CyclesKeys } from '../cycles/cycles.key'
-import { DashboardKeys } from '../dashboard/dashboard.key'
-import { IssuesKeys } from '../issues/issues.key'
-import type { MainPresenter } from '../main/main.presenter'
-import { ProjectsKeys } from '../projects/projects.key'
-import { Places } from '../RouteConsts'
+import { CyclesKeys } from './cycles/cycles.key'
+import { DashboardKeys } from './dashboard/dashboard.key'
+import { IssuesKeys } from './issues/issues.key'
+import { IssueDetailKeys } from './issues/detail/issue-detail.key'
+import type { RootPresenter } from '../root.presenter'
+import { ProjectsKeys } from './projects/projects.key'
 import { ProjectKeys } from './project.key'
 import { ProjectScope } from './project.scope'
 
@@ -19,7 +19,7 @@ const service = ShowcaseService.INSTANCE
 /** Which of the three the reader is standing on. */
 type Section = 'dashboard' | 'issues' | 'cycles'
 
-type ProjectKeysConstructor = new (app: MainPresenter) => ProjectKeys
+type ProjectKeysConstructor = new (app: RootPresenter) => ProjectKeys
 
 /**
  * The selected project — the place everything about one project stands inside.
@@ -40,16 +40,20 @@ type ProjectKeysConstructor = new (app: MainPresenter) => ProjectKeys
  * joined below, which leaves the project and the screen's own data in flight
  * together rather than one after the other.
  */
-export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope> {
-    private projectId?: Id
-    private section?: Section
+export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope> {
+    // Journaled rather than private: a flip changes them, and a flip that fails puts
+    // them back (rule 18 of the cube skill). A load still in flight for a project the
+    // failed flip asked for then finds the id changed back, and stays silent.
+    private readonly projectId = Scope.property<Id | undefined>(this.scope, undefined)
+    private readonly section = Scope.property<Section | undefined>(this.scope, undefined)
 
-    private loading: Promise<void> = Promise.resolve()
+    private readonly loading = Scope.property<Promise<void>>(this.scope, Promise.resolve())
+    private readonly record = Scope.property<Project | undefined>(this.scope, undefined)
+    // The workspace's people, fetched once: not the project's, so no flip changes them.
     private peopleRequest?: Promise<Member[]>
-    private record?: Project
     private people: Member[] = []
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new ProjectScope())
     }
 
@@ -72,23 +76,24 @@ export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope>
             LOG.info('Initialized')
         }
 
-        if (initialization || this.projectId !== keys.projectId) {
-            this.projectId = keys.projectId
-            this.record = undefined
-            this.loading = this.load(keys.projectId)
+        if (initialization || this.projectId() !== keys.projectId) {
+            this.projectId(keys.projectId)
+            this.record(undefined)
+            // The setter hands back the load it replaces, which is not this flip's to await.
+            void this.loading(this.load(keys.projectId))
         }
 
         if (last) {
             // Nothing deeper was named, and a project on its own is not a
             // screen: it opens on its dashboard, or on the picker when there is
             // no project to open.
-            const target: ProjectKeys = this.projectId ? new DashboardKeys(this.app) : new ProjectsKeys(this.app)
-            target.projectId = this.projectId
+            const target: ProjectKeys = this.projectId() ? new DashboardKeys(this.app) : new ProjectsKeys(this.app)
+            target.projectId = this.projectId()
             await target.flip()
             return false
         }
 
-        this.section = sectionOf(intent.place)
+        this.section(sectionOf(intent.place))
         this.showNavigation()
 
         return true
@@ -96,14 +101,14 @@ export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope>
 
     public override publishParameters(intent: FlipIntent): void {
         const keys = new ProjectKeys(this.app, intent)
-        keys.projectId = this.projectId
+        keys.projectId = this.projectId()
     }
 
     // ========== WHAT THE PLACES INSIDE ASK FOR ==========
 
     /** The project's record, once {@link whenLoaded} has settled. */
     public get project(): Project | undefined {
-        return this.record
+        return this.record()
     }
 
     /** Everyone who can be assigned an issue, once {@link whenLoaded} has settled. */
@@ -112,13 +117,29 @@ export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope>
     }
 
     /**
-     * Resolves when the record and the people are in hand.
-     *
-     * A screen joins this to its own request rather than waiting for it first,
-     * which is what keeps the two in flight together.
+     * Resolves when the record and the people are in hand. Never rejects: a failed
+     * load is reported, and the screens go on with what they have.
      */
     public whenLoaded(): Promise<void> {
-        return this.loading
+        return this.loading()
+    }
+
+    /**
+     * Waits for a screen's own `request` and for the project's load together, and
+     * settles only once BOTH have: with the request's answer, or with its failure.
+     *
+     * The screens inside the project call this from the flip that brought them, so the
+     * project's load always ends inside that flip, and what it writes - the record, the
+     * sidebar - is the flip's own: put back if the flip fails, kept if it commits. A
+     * `Promise.all` gave up on the first failure and let the load land later, outside
+     * any turn, where a flip failing meanwhile would take its writes back with it.
+     */
+    public async alongside<T>(request: PromiseLike<T>): Promise<T> {
+        const [, answer] = await Promise.allSettled([this.loading(), request])
+        if (answer.status === 'rejected') {
+            throw answer.reason
+        }
+        return answer.value
     }
 
     private async load(projectId?: Id) {
@@ -128,12 +149,12 @@ export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope>
                 this.loadPeople()
             ])
 
-            if (this.projectId !== projectId) {
+            if (this.projectId() !== projectId) {
                 // The reader moved to another project while this was in the air.
                 return
             }
 
-            this.record = project
+            this.record(project)
             this.people = members
 
             // Said again, because the project's name only exists now and it is
@@ -165,7 +186,7 @@ export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope>
      * children, so knowing their places is knowing its own shape.
      */
     private showNavigation() {
-        const projectId = this.projectId
+        const projectId = this.projectId()
         if (!projectId) {
             this.app.setNavigation(undefined, [])
             return
@@ -177,10 +198,10 @@ export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope>
             await keys.flip()
         }
 
-        this.app.setNavigation(this.record?.name, [
-            this.app.buildNavItem('Dashboard', 'dashboard', this.section === 'dashboard', go(DashboardKeys)),
-            this.app.buildNavItem('Issues', 'issues', this.section === 'issues', go(IssuesKeys)),
-            this.app.buildNavItem('Cycles', 'cycles', this.section === 'cycles', go(CyclesKeys))
+        this.app.setNavigation(this.record()?.name, [
+            this.app.buildNavItem('Dashboard', 'dashboard', this.section() === 'dashboard', go(DashboardKeys)),
+            this.app.buildNavItem('Issues', 'issues', this.section() === 'issues', go(IssuesKeys)),
+            this.app.buildNavItem('Cycles', 'cycles', this.section() === 'cycles', go(CyclesKeys))
         ])
     }
 }
@@ -194,12 +215,12 @@ export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope>
  */
 function sectionOf(place: Place): Section | undefined {
     switch (place) {
-        case Places.dashboard:
+        case DashboardKeys.place:
             return 'dashboard'
-        case Places.issues:
-        case Places.issueDetail:
+        case IssuesKeys.place:
+        case IssueDetailKeys.place:
             return 'issues'
-        case Places.cycles:
+        case CyclesKeys.place:
             return 'cycles'
         default:
             return undefined

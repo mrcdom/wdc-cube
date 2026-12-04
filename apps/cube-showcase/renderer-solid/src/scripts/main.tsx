@@ -7,21 +7,35 @@ import { render } from 'solid-js/web'
 import { PageHistoryManager } from 'wdc-cube'
 import { bindScope } from 'wdc-cube-solid'
 import { startFakeApi } from 'wdc-cube-showcase-api'
-import { initializeRoutes, registerServices, ShowcaseService } from 'wdc-cube-showcase-presentation'
-import { MainPresenter } from 'wdc-cube-showcase-presentation/main'
+import { registerServices, ShowcaseService } from 'wdc-cube-showcase-presentation'
+import { RootPresenter } from 'wdc-cube-showcase-presentation/root'
 
-import { MainView } from './modules/main'
+import { RootView } from './modules'
 import { registerAllViews } from './modules/ViewCatalog'
 
 import './styles/index.scss'
 
+/**
+ * In development, every flip is first rehearsed: run to its commit, failed there and
+ * rolled back. Whatever the way back did not restore is reported in the console, so
+ * a presenter that keeps navigation state where a failed flip cannot put it back is
+ * caught while it is being written. The showcase has no test suite to do this, by
+ * decision; a production build leaves the probe out.
+ */
+type Probe = typeof import('wdc-cube-test').UndoProbe
+let undoProbe: Probe | undefined
+
 function App() {
-    const presenter = new MainPresenter(new PageHistoryManager(true))
+    const presenter = new RootPresenter(new PageHistoryManager(true))
+    const probe = undoProbe
+    if (probe) {
+        probe.install(presenter, { onReport: (report) => console.warn(probe.format(report)) })
+    }
     onCleanup(presenter.initialize())
 
     // Every other scope is bound by the slot that draws it; the root has no slot
     // above it, so it is bound here.
-    return <MainView scope={bindScope(presenter.scope)} />
+    return <RootView scope={bindScope(presenter.scope)} />
 }
 
 async function boot() {
@@ -38,7 +52,10 @@ async function boot() {
 
     registerServices()
     registerAllViews()
-    initializeRoutes()
+
+    if (import.meta.env.DEV) {
+        undoProbe = (await import('wdc-cube-test')).UndoProbe
+    }
 
     const root = document.getElementById('root')
     if (root) {

@@ -1,6 +1,6 @@
-import { settle, TestHistoryManager } from 'wdc-cube-test'
-import { initializeRoutes, Places, registerServices } from 'wdc-cube-tutorial-presentation'
-import { MainPresenter, type MainScope } from 'wdc-cube-tutorial-presentation/main'
+import { settle, TestHistoryManager, UndoProbe } from 'wdc-cube-test'
+import { registerServices } from 'wdc-cube-tutorial-presentation'
+import { RootPresenter, type RootScope, RootKeys } from 'wdc-cube-tutorial-presentation/root'
 
 let bootstrapped = false
 
@@ -11,7 +11,6 @@ let bootstrapped = false
 function bootstrapOnce() {
     if (!bootstrapped) {
         registerServices()
-        initializeRoutes()
         bootstrapped = true
     }
 }
@@ -19,8 +18,8 @@ function bootstrapOnce() {
 export type UnexpectedError = { message: string; error: unknown }
 
 export type Harness = {
-    readonly app: MainPresenter
-    readonly scope: MainScope
+    readonly app: RootPresenter
+    readonly scope: RootScope
     readonly history: TestHistoryManager
     /**
      * Runs pending updates, then fails if the presentation layer reported an
@@ -47,7 +46,7 @@ export async function startTutorial(location = ''): Promise<Harness> {
     bootstrapOnce()
 
     const history = new TestHistoryManager(location)
-    const app = new MainPresenter(history)
+    const app = new RootPresenter(history)
 
     // Every presenter routes `unexpected` up to the application, so wrapping it
     // here catches whatever any of them reports.
@@ -72,7 +71,12 @@ export async function startTutorial(location = ''): Promise<Harness> {
     // kickStart rather than initialize(): initialize() launches the bootstrap
     // without returning it, which is right for a view that will be told when the
     // scope changes, and useless to a test that has to await the boot.
-    await app.kickStart(Places.main)
+    await app.kickStart(RootKeys.place)
+
+    // Every flip a test makes is first rehearsed, failed at its commit and rolled back,
+    // and a flip that would not leave everything as it was fails the test where it was
+    // asked for. So any test that navigates also checks the way back.
+    UndoProbe.install(app, { mode: 'throw' })
     await settleAndCheck()
 
     return {

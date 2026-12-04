@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TutorialService } from 'wdc-cube-tutorial-presentation'
-import { BodyScope } from 'wdc-cube-tutorial-presentation/main'
+import { BodyScope } from 'wdc-cube-tutorial-presentation/root'
 import { SubscriptionsDetailScope, SubscriptionsScope } from 'wdc-cube-tutorial-presentation/subscriptions'
 
 import { holdCalls, startTutorial, type Harness } from './harness'

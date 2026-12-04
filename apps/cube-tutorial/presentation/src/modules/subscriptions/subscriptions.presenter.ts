@@ -1,8 +1,8 @@
 import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
-import { MainPresenter } from '../main/main.presenter'
+import { RootPresenter } from '../root.presenter'
 import { TutorialService, type SiteItemType } from '../../services/TutorialService'
-import { SubstriptionsKeys } from './subscriptions.key'
-import { SubstriptionsDetailKeys } from './subscriptions-detail.key'
+import { SubscriptionsKeys } from './subscriptions.key'
+import { SubscriptionsDetailKeys } from './detail/subscriptions-detail.key'
 import { SubscriptionsScope } from './subscriptions.scope'
 
 const LOG = Logger.get('SubscriptionsPresenter')
@@ -10,11 +10,11 @@ const LOG = Logger.get('SubscriptionsPresenter')
 // @Inject
 const tutorialService = TutorialService.INSTANCE
 
-export class SubscriptionsPresenter extends CubePresenter<MainPresenter, SubscriptionsScope> {
+export class SubscriptionsPresenter extends CubePresenter<RootPresenter, SubscriptionsScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
     private dialogSlot: ScopeSlot = NOOP_VOID
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new SubscriptionsScope())
     }
 
@@ -28,7 +28,7 @@ export class SubscriptionsPresenter extends CubePresenter<MainPresenter, Subscri
         initialization: boolean,
         last: boolean
     ): Promise<boolean> {
-        const keys = new SubstriptionsKeys(this.app, intent)
+        const keys = new SubscriptionsKeys(this.app, intent)
 
         // Attributes come from the level above, which may change its mind between
         // flips: read them on every call, not only on initialization.
@@ -43,7 +43,15 @@ export class SubscriptionsPresenter extends CubePresenter<MainPresenter, Subscri
 
             // Loaded in parallel. The dialog below this place does not need the list, and
             // waiting here would leave a cold start into it with an empty body meanwhile.
-            this.loadSites().catch((caught) => this.app.unexpected('Loading the sites', caught))
+            this.afterCommit(() =>
+                this.deliver(
+                    tutorialService.fetchSubscribleSites(),
+                    (sites) => {
+                        this.scope.sites = sites
+                    },
+                    (caught) => this.app.unexpected('Loading the sites', caught)
+                )
+            )
 
             LOG.info('Initialized')
         }
@@ -55,12 +63,8 @@ export class SubscriptionsPresenter extends CubePresenter<MainPresenter, Subscri
         return true
     }
 
-    private async loadSites() {
-        this.scope.sites = await tutorialService.fetchSubscribleSites()
-    }
-
     protected async onItemClicked(item: SiteItemType) {
-        const targetKeys = new SubstriptionsDetailKeys(this.app)
+        const targetKeys = new SubscriptionsDetailKeys(this.app)
         targetKeys.siteId = item.id
         targetKeys.item = item
         await targetKeys.flip()

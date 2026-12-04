@@ -12,10 +12,28 @@ import { Place } from './Place.js'
 import { FlipIntent, ValidParamTypes } from './FlipIntent.js'
 import { HistoryManager } from './HistoryManager.js'
 import { FlipContext } from './FlipContext.js'
+import { ScopeJournal } from './ScopeJournal.js'
+import { ActionQueue } from './ActionQueue.js'
 
 import type { AlertSeverity, ICubePresenter, IPresenterOwner } from './IPresenter.js'
 
 const LOG = Logger.get('Application')
+
+/**
+ * What test tooling sees of a top-level flip, before it runs. Not application API:
+ * it exists for the undo probe of `wdc-cube-test`, which rehearses each flip and
+ * checks that the way back leaves everything as it was.
+ *
+ * `rehearse` runs the flip as it would run, fails it just before the commit, and
+ * rolls it back. The real flip runs once the probe resolves.
+ */
+export type FlipProbe = (intent: FlipIntent, rehearse: () => Promise<void>) => Promise<void>
+
+/** Where a {@link FlipProbe} is installed on an application. */
+export const FLIP_PROBE: unique symbol = Symbol('wdc-cube:flip-probe')
+
+/** Thrown at the end of a rehearsal, so it rolls back instead of committing. */
+const REHEARSAL_ENDS = Symbol('wdc-cube:rehearsal-ends')
 
 export class Application implements IPresenterOwner {
     private __placeMap: Map<string, Place>
@@ -39,15 +57,12 @@ export class Application implements IPresenterOwner {
      */
     private __pendingLocation?: string
 
-    /**
-     * A flip asked for while a failed flip was putting the source back, run once
-     * it has. Only the latest is kept, for the same reason as
-     * {@link __pendingLocation}: however many were asked for, the last one is
-     * where the application is meant to end up.
-     */
-    private __deferredIntent?: FlipIntent
-
     private __historyChangeUnregister: () => void
+
+    /** Test tooling only: see {@link FlipProbe}. */
+    public [FLIP_PROBE]?: FlipProbe
+
+    private __rehearsing = false
 
     private __releasePhase = 0
 
@@ -205,20 +220,29 @@ export class Application implements IPresenterOwner {
         this.historyManager.update(this, this.lastPlace)
     }
 
-    protected setPlaces(places: Record<string, Place>) {
+    /**
+     * The places an address can name: the application's own list of them, or the
+     * older table of `Places`. A place left out cannot be reached by address.
+     */
+    protected setPlaces(places: Iterable<Place> | Record<string, Place>) {
         this.__placeMap.clear()
-        for (const place of Object.values(places)) {
+        const list = Symbol.iterator in places ? places : Object.values(places)
+        for (const place of list) {
+            const other = this.__placeMap.get(place.name)
+            if (other && other !== place) {
+                LOG.warn(`Two places are named "${place.name}"; an address naming it reaches only the later one`)
+            }
             this.__placeMap.set(place.name, place)
         }
     }
 
     /**
-     * Goes to `place`, resolving once the navigation has landed and rejecting if
-     * it failed.
+     * Goes to `place`, resolving once the navigation has landed.
      *
-     * One exception: a flip asked for while a failed flip is restoring the source
-     * resolves at once. It runs when the restoration ends, and only if no later
-     * flip was asked for in the meantime.
+     * If it fails, it rejects with the failure, and the composition is exactly what
+     * it was before: nothing the attempt did can be seen. Whoever asked can then
+     * decide where else to go. Asked for while another flip is running, it takes
+     * that flip over, as a redirect.
      */
     public async flip(
         place: Place,
@@ -256,20 +280,11 @@ export class Application implements IPresenterOwner {
     }
 
     protected async doFlipToNewPlace(intent: FlipIntent) {
-        let context = this.__flipContext
-        if (context?.restoring) {
-            // Asked for while a failed flip restores the source: by a presenter
-            // being restored (a sign-in guard that finds the session gone) or by
-            // a click meanwhile. Joining the failed attempt, as a redirect does,
-            // built the new place into a composition about to be thrown away: it
-            // took its slot, and the rollback then released it as a leftover,
-            // leaving a dead screen under the source's address. Waiting for it
-            // here would never end, since the rollback is waiting for this call.
-            if (this.__deferredIntent) {
-                LOG.debug(`Flip to ${this.__deferredIntent} superseded by ${intent} during a rollback`)
-            }
-            this.__deferredIntent = intent
-            return
+        const context = this.__flipContext
+        if (context?.rollingBack) {
+            // Only a presenter's release runs while a failed flip is undone, and a
+            // flip from there would build into a composition being thrown away.
+            throw new Error(`Cannot flip to ${intent} while a failed flip is being undone`)
         }
 
         if (context) {
@@ -277,44 +292,103 @@ export class Application implements IPresenterOwner {
             const level = context.incrementAndGetLevel()
             await this.applyPathParameters(context, level)
         } else {
-            context = new FlipContext(this, intent)
-            let committed = false
+            // A turn of its own when none is running - a flip asked for from outside any
+            // action, as a test or a bootstrap does - so actions that arrive meanwhile
+            // wait for it. Asked for inside a turn, it is part of that turn.
+            const close = ActionQueue.singleton().hold(`flip to ${intent}`)
             try {
-                this.__flipContext = context
-
-                await this.applyPathParameters(context, 0)
-
-                context.commit(this.__presenterMap)
-                this.__lastPlace = context.committedPlace
-                committed = true
-            } catch (caught) {
-                await context.rollback()
-                throw caught
+                await this.doTopLevelFlip(intent)
             } finally {
-                this.__flipContext = undefined
+                close?.()
+            }
+        }
+    }
 
+    private async doTopLevelFlip(intent: FlipIntent) {
+        const probe = this[FLIP_PROBE]
+        if (probe && !this.__rehearsing) {
+            await probe(intent, () => this.rehearse(intent))
+
+            // A flip that started while the probe ran is the one in progress
+            // now, and this one joins it as any flip asked for meanwhile does.
+            if (this.__flipContext) {
+                await this.doFlipToNewPlace(intent)
+                return
+            }
+        }
+
+        const context = new FlipContext(this, intent)
+        let committed = false
+        let effects: Array<() => unknown> = []
+        try {
+            this.__flipContext = context
+            ScopeJournal.active = context.journal
+
+            await this.applyPathParameters(context, 0)
+
+            context.commit(this.__presenterMap)
+            this.__lastPlace = context.committedPlace
+            committed = true
+            effects = context.takeEffects()
+        } catch (caught) {
+            context.rollback()
+            throw caught
+        } finally {
+            this.__flipContext = undefined
+            ScopeJournal.active = undefined
+
+            try {
                 const pending = this.__pendingLocation
                 this.__pendingLocation = undefined
 
-                const deferred = this.__deferredIntent
-                this.__deferredIntent = undefined
-
-                if (deferred) {
-                    // Only a rollback defers, so this flip failed and the source is
-                    // back. The deferred flip publishes its address when it lands,
-                    // or the source's when it fails too.
-                    this.followDeferred(deferred)
-                } else if (committed && pending !== undefined && pending !== this.currentLocation()) {
+                if (committed && pending !== undefined && pending !== this.currentLocation()) {
                     // The user moved while this flip ran. Publishing this flip's
                     // address would write over theirs and lose it, so go where they
                     // went instead; that flip publishes when it lands.
-                    this.followHistory(pending)
+                    this.queueHistory(pending)
                 } else {
                     // A failed attempt drops the pending move: it was asked of a
                     // state that never came to be.
                     this.updateHistory()
                 }
+            } finally {
+                // Last, once the flip is over and its address published, and even
+                // if publishing failed: the flip was committed. They run outside any
+                // flip, so nothing they change is journaled.
+                this.runEffects(effects)
             }
+        }
+    }
+
+    /**
+     * Runs a flip to `intent` up to the moment it would commit, then rolls it back.
+     *
+     * A copy of the intent goes in, so the presenters' writes to it (slots handed
+     * down, parameters read back) do not reach the real flip. Nothing is published
+     * and no effect kept for the commit runs: a rehearsal is not a navigation. A
+     * failure is swallowed, since the real flip meets it again.
+     */
+    private async rehearse(intent: FlipIntent): Promise<void> {
+        const trial = new FlipIntent(intent.place)
+        trial.copyParametersFromIntent(intent)
+        trial.copyAttributesFromIntent(intent)
+
+        const context = new FlipContext(this, trial)
+        this.__rehearsing = true
+        this.__flipContext = context
+        ScopeJournal.active = context.journal
+        try {
+            await this.applyPathParameters(context, 0)
+            throw REHEARSAL_ENDS
+        } catch (caught) {
+            context.rollback()
+            if (caught !== REHEARSAL_ENDS) {
+                LOG.debug(`Rehearsal of ${intent} failed, as the flip itself will`, caught)
+            }
+        } finally {
+            this.__flipContext = undefined
+            ScopeJournal.active = undefined
+            this.__rehearsing = false
         }
     }
 
@@ -336,7 +410,7 @@ export class Application implements IPresenterOwner {
         if (this.__flipContext) {
             this.__pendingLocation = location
         } else if (location !== this.currentLocation()) {
-            this.followHistory(location)
+            this.queueHistory(location)
         }
     }
 
@@ -344,22 +418,64 @@ export class Application implements IPresenterOwner {
         return this.newFlipIntent(this.lastPlace).toString()
     }
 
-    private followHistory(location: string) {
-        const previousIntent = this.newFlipIntent(this.lastPlace)
-
-        this.flipToIntentString(location).catch((caught) => {
-            LOG.error(`Invalid history location intent=${location}`, caught)
-
-            this.flipToIntent(previousIntent).catch((caught) => {
-                LOG.error('Problems returning to source', caught)
-            })
-        })
+    /**
+     * Follows a move in the history as a turn of its own: after whatever is running,
+     * an action or a flip, and holding the turn until its flip lands.
+     */
+    private queueHistory(location: string) {
+        void ActionQueue.singleton().run(this, 'history', () => this.followHistory(location))
     }
 
-    private followDeferred(intent: FlipIntent) {
-        this.flipToIntent(intent).catch((caught) => {
-            LOG.error(`Flip asked for during a rollback intent=${intent}`, caught)
-        })
+    private async followHistory(location: string): Promise<void> {
+        // Read when the turn comes: an earlier turn may have taken the application there.
+        if (location === this.currentLocation()) {
+            return
+        }
+
+        const previousIntent = this.newFlipIntent(this.lastPlace)
+
+        try {
+            await this.flipToIntentString(location)
+        } catch (caught) {
+            LOG.error(`Invalid history location intent=${location}`, caught)
+
+            await this.flipToIntent(previousIntent).catch((caught) => {
+                LOG.error('Problems returning to source', caught)
+            })
+        }
+    }
+
+    /**
+     * Runs `effect` once the flip in progress is committed, or at once when no flip
+     * is running.
+     *
+     * For what a failed flip could not take back: starting or stopping a timer or a
+     * subscription, a request whose answer would land on a composition that never
+     * came to be. A failed flip drops the effects it kept, a redirect inherits them,
+     * and they run outside the flip, so what they change in the scopes is not
+     * journaled. A failure in one is reported through {@link unexpected}; the flip
+     * has already gone through and stays.
+     */
+    public afterCommit(effect: () => unknown): void {
+        const context = this.__flipContext
+        if (context && !context.rollingBack) {
+            context.defer(effect)
+        } else {
+            this.runEffects([effect])
+        }
+    }
+
+    private runEffects(effects: Array<() => unknown>) {
+        for (const effect of effects) {
+            try {
+                const result = effect()
+                if (result instanceof Promise) {
+                    result.catch((caught: unknown) => this.unexpected('Running an effect of a flip', caught))
+                }
+            } catch (caught) {
+                this.unexpected('Running an effect of a flip', caught)
+            }
+        }
     }
 
     // :: Application helpers

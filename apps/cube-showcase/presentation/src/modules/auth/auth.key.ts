@@ -1,10 +1,19 @@
-import { MainKeys } from '../main/main.key'
-import { ParamIds, Places } from '../RouteConsts'
+import type { RootPresenter } from '../root.presenter'
+import { RootKeys } from '../root.key'
 
-export class SignInKeys extends MainKeys {
-    public override get place() {
-        return Places.signIn
-    }
+/** Prefix for the names in this file - unique in the application. */
+const PREFIX = 'si'
+
+/** Parameters: they go into the address. */
+const P = {
+    Next: `${PREFIX}-next`
+} as const
+
+export class SignInKeys extends RootKeys {
+    static readonly place = RootKeys.place.child('sign-in', async (app: RootPresenter) => {
+        const { SignInPresenter } = await import('./auth.presenter')
+        return new SignInPresenter(app)
+    })
 
     /**
      * Where the reader was going when the door stopped them.
@@ -22,11 +31,11 @@ export class SignInKeys extends MainKeys {
      * refreshes the page should still land where they were sent.
      */
     public get next(): string | undefined {
-        const value = this._intent.getParameterAsString(ParamIds.Next)
+        const value = this._intent.getParameterAsString(P.Next)
         return value ? decodeURIComponent(value) : undefined
     }
 
     public set next(value: string | undefined) {
-        this._intent.setParameter(ParamIds.Next, value ? encodeURIComponent(value) : undefined)
+        this._intent.setParameter(P.Next, value ? encodeURIComponent(value) : undefined)
     }
 }

@@ -7,9 +7,17 @@
  */
 
 import 'reflect-metadata'
-import { FieldMetadata, Observable } from './Observable.class-decorator.js'
+import { FieldMetadata, Observable, type ObservedPropertyOptions } from './Observable.class-decorator.js'
 
-export function observe(): PropertyDecorator {
+/**
+ * Makes a scope field observed: assigning it marks the scope for redrawing, and a
+ * flip that changes it and then fails puts it back.
+ *
+ * `kept: true` leaves the field out of that: a failed flip leaves it as it was set.
+ * It is for what is said to the user — a notice, an alert — which is not part of the
+ * composition, and which would otherwise vanish with the very failure it explains.
+ */
+export function observe(options?: ObservedPropertyOptions): PropertyDecorator {
     return (target: object, key: string | symbol) => {
         if (typeof key !== 'string') {
             return
@@ -23,10 +31,11 @@ export function observe(): PropertyDecorator {
         const type = Reflect.getMetadata('design:type', target, key)
         const properties = proto[Observable.PROPERTY_OBSERVERS_METADATA] as FieldMetadata[]
 
+        const field: FieldMetadata = { key, type, kept: options?.kept === true }
         if (properties) {
-            properties.push({ key, type })
+            properties.push(field)
         } else {
-            proto[Observable.PROPERTY_OBSERVERS_METADATA] = [{ key, type }]
+            proto[Observable.PROPERTY_OBSERVERS_METADATA] = [field]
         }
     }
 }

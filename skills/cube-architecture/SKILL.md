@@ -1,6 +1,6 @@
 ---
 name: cube-architecture
-description: How to write, change, review and debug code in the Cube architecture (packages `wdc-cube`, `wdc-cube-solid`, `wdc-cube-react`, `wdc-cube-angular`, `wdc-cube-webc`, `wdc-cube-test`) - places, FlipIntent, presenters, scopes, keys classes, slots and the address derived from state. Use ALWAYS when the project depends on any `wdc-cube*` package, or when the task touches `*.presenter.ts`, `*.scope.ts`, `*.key.ts`, `route-consts.ts`/`RouteConsts.ts`, `routes.ts`/`Routes.ts`, `applyParameters`, `publishParameters`, `ScopeSlot`, `@Observable`/`@observe` or `ViewFactory.register` - including "create a screen", "add a filter to the URL", "open a dialog", "take the user from one screen to another", "review this presenter" or investigating a "blank screen", "button that does nothing", "X is not a function", "parameter showing up in the wrong URL", "screen that freezes".
+description: How to write, change, review and debug code in the Cube architecture (packages `wdc-cube`, `wdc-cube-solid`, `wdc-cube-react`, `wdc-cube-angular`, `wdc-cube-webc`, `wdc-cube-test`) - places, FlipIntent, presenters, scopes, keys classes, slots and the address derived from state. Use ALWAYS when the project depends on any `wdc-cube*` package, or when the task touches `*.presenter.ts`, `*.scope.ts`, `*.key.ts`, `CubeKeys`, `Place.child`, the legacy `route-consts.ts`/`RouteConsts.ts` and `routes.ts`/`Routes.ts`, `applyParameters`, `publishParameters`, `ScopeSlot`, `@Observable`/`@observe` or `ViewFactory.register` - including "create a screen", "add a filter to the URL", "open a dialog", "take the user from one screen to another", "review this presenter" or investigating a "blank screen", "button that does nothing", "X is not a function", "parameter showing up in the wrong URL", "screen that freezes".
 ---
 
 # Cube architecture
@@ -98,11 +98,11 @@ architecture as the cube.
 
 | Concept                        | In the code                                                                                        |
 | ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Cube                           | The place tree registered with `CubeBuilder.lazyBuild` (`routes.ts`)                               |
+| Cube                           | The place tree, declared by the keys classes (`static readonly place = Parent.place.child(...)`)   |
 | Face and path                  | A composition of the tree and its path; each node of the path is a `Place`                         |
 | Intent                         | `FlipIntent`: path + parameters (go to the URL) + attributes (do not)                              |
 | Change face                    | `flipToIntent(intent)`, or `keys.flip()`                                                           |
-| Application presenter          | `ApplicationPresenter` (usually `MainPresenter`)                                                   |
+| Application presenter          | `ApplicationPresenter` (usually `RootPresenter`), which lists the places with `setPlaces([...])`    |
 | Presenter                      | `CubePresenter<App, Scope>`; the control state is its fields                                       |
 | Scope                          | `Scope` with `@Observable` and `@observe()`; assigning schedules the redraw                        |
 | Identity                       | what `publishParameters` writes; `updateHistory()` updates it                                      |
@@ -123,9 +123,12 @@ Before writing, find out three things. They change from project to project.
 
 1. **Where the presentation lives and where the view lives.** The framework's pattern is a
    `presentation/` package (places, keys, presenters, scopes, services - only `.ts`, no
-   view imports) and one or more `renderer-*/` (views). Look for
-   `route-consts.ts`/`RouteConsts.ts` and `routes.ts`/`Routes.ts`: that is the wiring of
-   the tree.
+   view imports) and one or more `renderer-*/` (views). Look for the root keys
+   (`modules/root.key.ts`, `class RootKeys extends CubeKeys`) and the `setPlaces([...])` in
+   the root presenter: the keys classes' `static readonly place` declarations are the
+   wiring of the tree, and the module folders nest as the places do. An older project has
+   `route-consts.ts`/`RouteConsts.ts` and `routes.ts`/`Routes.ts` (`CubeBuilder`,
+   `Place.creator`, `Place.UNKNOWN`, all deprecated) instead.
 2. **The local conventions.** Read the `CLAUDE.md`, the README of the presentation package
    and any architecture doc in the project. Mature projects add layers (encrypted address,
    code tables, URL guards) that are not in the framework.
@@ -167,11 +170,11 @@ Two consequences to internalize:
 ## The skeleton of a presenter
 
 ```ts
-export class XxxPresenter extends CubePresenter<MainPresenter, XxxScope> {
+export class XxxPresenter extends CubePresenter<RootPresenter, XxxScope> {
   private parentSlot: ScopeSlot = NOOP_VOID
   private pending = 0
 
-  public constructor(app: MainPresenter) {
+  public constructor(app: RootPresenter) {
     super(app, new XxxScope())
   }
 
@@ -243,8 +246,8 @@ you when the rule applies to a new case.
    `this.updateHistory()` so the URL follows. Flipping to yourself redoes the composition
    for nothing.
 8. **A trip starts from STATE, not from a copy or from the URL.** The target intent is
-   born from `app.newFlipIntent(place)`, which asks each live presenter what it shows. In
-   projects with `MainKeys.of(app)`: `await XxxKeys.of(this.app).flip()`. Copying field by
+   born from `app.newFlipIntent(place)`, which asks each live presenter what it shows - and
+   that is what keys built with no intent do: `await new XxxKeys(this.app).flip()`. Copying field by
    field forgets the field someone adds later; re-parsing `historyManager.location` is the
    same information in a worse form. **Recorded exception:** the application presenter,
    only at initialization, may re-read the address to know whether the root is the real
@@ -284,8 +287,8 @@ you when the rule applies to a new case.
     address on its own.
 11. **Redirecting inside your own flip uses the intent IN TRANSIT**:
     `await this.app.flipToIntent(intent.redirect(place)); return false`. During the flip
-    the presenter has not been committed yet, and `Keys.of(app)` would ask the previous
-    presenters, losing what the link just brought. `of()` is acceptable in the middle of
+    the presenter has not been committed yet, and `new Keys(app)` (no intent) would ask the
+    previous presenters, losing what the link just brought. Keys from the state are acceptable in the middle of
     the flip only when the destination needs nothing from the intent in transit, or when
     what it needs goes EXPLICITLY - the session guard that sends to login with
     `next = refusedIntent.toString()` is the typical case. Whoever refuses in the middle of
@@ -327,8 +330,9 @@ you when the rule applies to a new case.
     And what is only known during navigation **does not hold up the flip**.
     `applyParameters` waits only for what the NEXT LEVEL of the path needs in order to
     decide - and, when it does, through a light query, centred on that need. The screen's
-    own data is loaded in PARALLEL, after the slot and without `await`, with a request
-    token; the flip ends right away. The reason is a window the wait opens: while
+    own data is loaded in PARALLEL, after the slot, once the flip commits
+    (`this.afterCommit(() => this.load())`) and with a request token; the flip ends right
+    away, and a flip that fails never starts the load. The reason is a window the wait opens: while
     `applyParameters` has not returned, the trip has not been committed and the
     application is still in the PREVIOUS place; a reader action in the meantime (the
     screen is already visible) ends up publishing that place's address, and the screen
@@ -357,6 +361,54 @@ you when the rule applies to a new case.
     notify.
 
 More items, organized for review: [references/review-checklist.md](references/review-checklist.md).
+
+18. **A failed flip comes back exactly, and only the scopes come back.** When a flip fails,
+    the error reaches whoever asked for it and the composition is what it was: nothing the
+    attempt did can be seen. No `applyParameters` runs on the way back; a journal puts back
+    every observed value the flip changed, and the presenters it created are released.
+    Recovering belongs to the caller: catch the error where the flip was asked for and, if
+    the context changed, flip somewhere valid. So:
+    - what `applyParameters` of a presenter that STAYS on the path changes lives in the
+      scope (`@observe`, `ObservableArray`), never in a private field - including what
+      `publishParameters` writes back. Control state the view does not read goes in
+      `Scope.property(this.scope, initial)`: a presenter field, but journaled. A private
+      field changed by a flip stays changed after it fails;
+    - what a failure could not take back - a timer, a subscription, a request whose answer
+      would land on a composition that never came to be - waits for the commit:
+      `this.afterCommit(() => ...)`. A failed flip drops it; with no flip running it runs at
+      once. A child presenter that leaves is released the same way;
+    - a request token is the exception: it only counts up, stays private, and never comes
+      back - a token brought back would be handed out twice;
+    - what is said to the user (a notice, an alert) is `@observe({ kept: true })`, or it
+      vanishes with the very failure it explains;
+    - a view handler that mirrors what the user types writes inside `untracked(() => ...)`.
+      JavaScript cannot tell which code a write came from, so a plain write made while a
+      flip runs is taken for the flip's, and a failure takes the text back;
+    - `UndoProbe` from `wdc-cube-test` checks all of this in any test that navigates: it
+      rehearses each flip, fails it at the commit, and reports what did not come back.
+
+19. **What reaches the presentation from outside runs one turn at a time.** A view's
+    action (`this.action(fn)`), a move in the history, and an answer handed over with
+    `this.deliver(promise, apply, fail?)` each take a turn, in the order they arrived. A
+    flip runs inside the turn that asked for it; what arrives meanwhile waits for it to
+    land, and an action or an answer whose presenter the flip released is DROPPED when its
+    turn comes. So nothing from outside writes in the middle of a flip, and a failed flip
+    takes back only what it did. Therefore:
+    - any code that writes to a scope after an `await`, outside an action and outside the
+      flip it belongs to, takes a turn: an answer goes through `this.deliver(...)` (a load
+      started from `afterCommit` is the usual case), and a timer either calls an action or
+      writes with `untracked`. A bare `await` that writes when it lands bypasses the turns:
+      it can land in the middle of a flip, and a flip that fails takes it back. The undo
+      probe cannot see this, so it is a rule to keep, not a check;
+    - a load the flip itself awaits, and a load inside an action, write directly: the flip
+      or the action already holds the turn;
+    - an action NEVER awaits another action, nor a `deliver`: the other one waits for this
+      turn to end, which is never. A guarded action called before the caller's first
+      `await` runs within the same turn; after it, it deadlocks. Call the method, not the
+      action. A turn that runs long with others waiting is reported in the log;
+    - a slow action holds the turn, so it shows its own progress in its scope (`saving`);
+    - the mirrors of what the user types (`onSync...`, written with `untracked`) are not
+      actions and stay immediate.
 
 ## Which kind of presenter you are writing
 
@@ -389,10 +441,13 @@ Details and templates for each one in [references/patterns.md](references/patter
    inside of, not how you got to it. Follow the project's organization; if it does not
    have one, use the reference one
    ([references/organization.md](references/organization.md)).
-2. Declare the place in `Places` (with `Place.UNKNOWN`). Create the place's keys with a
-   new prefix, unique in the application, and declare the parameters and attributes in
-   its local table.
-3. Write keys → scope → presenter → view → view registration → entry in `routes.ts`.
+2. Create the place's keys, in a folder under its parent's (folders mirror the place
+   tree), extending the parent's keys and declaring the place:
+   `static readonly place = ParentKeys.place.child('segment', async (app) => { const { XxxPresenter } = await import('./xxx.presenter'); return new XxxPresenter(app) })`
+   (dynamic import: a static one is an import cycle). Give it a new prefix, unique in the
+   application, and declare the parameters and attributes in its local table.
+3. Write keys → scope → presenter → view → view registration → `XxxKeys.place` in the root
+   presenter's `setPlaces([...])`, or an address naming it will not open.
 4. Write a test without a DOM: `TestHistoryManager` at the address, `kickStart`,
    `settle()`, assertion on the scope and on `history.token`. Start with the cold start
    (pasted link): it is the state most likely to be wrong.

@@ -55,8 +55,8 @@ async function until(condition: () => boolean, rounds = 50) {
 //       ├─ jump      (flips to hub from inside its own presenter)
 //       ├─ broken    (fails on the way in)
 //       └─ guard ── guardBroken
-//                    (the session is lost on the way in, and it fails; restoring
-//                     the guard then asks to be taken elsewhere)
+//                    (the session is lost on the way in, and it fails; the guard
+//                     would send the reader elsewhere if it were asked again)
 
 const Places = {
     ROOT: Place.UNKNOWN,
@@ -102,8 +102,8 @@ class RootPresenter extends CubePresenter<TestApp, Scope> {
     }
 
     public override async applyParameters(intent: FlipIntent, initialization: boolean): Promise<boolean> {
-        // Only a rollback applies the hub's intent to the root after the broken
-        // attempt: that is the restoration being timed.
+        // Only a way back that reapplies the source would apply the hub's intent to
+        // the root after the broken attempt.
         if (!initialization && this.app.slowRestore && intent.place === Places.HUB) {
             await new Promise((r) => setTimeout(r, 5))
             this.app.restored = true
@@ -175,7 +175,6 @@ class GuardPresenter extends CubePresenter<TestApp, Scope> {
 
     public override async applyParameters(): Promise<boolean> {
         if (this.app.sessionLost) {
-            // Two requests, as a guard and a click could make: only the last counts.
             await this.flip(Places.JUMP)
             await this.flip(Places.HUB)
             return false
@@ -229,35 +228,35 @@ describe('CubePresenter.flip', () => {
 })
 
 describe('rollback', () => {
-    it('has restored the source presenters by the time the flip rejects', async () => {
+    it('leaves the source as it was without applying anything to it again', async () => {
         const app = new TestApp()
         await app.flip(Places.HUB)
+        // The root would note it if the way back applied the hub's intent to it
         app.slowRestore = true
 
         await expect(app.flip(Places.BROKEN)).rejects.toThrow()
 
-        expect(app.restored).toBe(true)
+        expect(app.restored).toBe(false)
         expect(app.lastPlace).toBe(Places.HUB)
         expect(app.getPresenter(Places.BROKEN)).toBeUndefined()
     })
 })
 
-describe('a flip asked for while a rollback restores the source', () => {
-    it('runs once the source is back, and only the latest one does', async () => {
+describe('the way back from a failed flip', () => {
+    it("runs none of the source's rules, so a guard there cannot take the reader elsewhere", async () => {
         const app = new TestApp()
         await app.flip(Places.GUARD)
+        const guard = app.getPresenter(Places.GUARD)
         const jumps = JumpPresenter.created
 
         await expect(app.flip(Places.GUARD_BROKEN)).rejects.toThrow('session lost on the way in')
-        await until(() => app.lastPlace === Places.HUB)
+        await until(() => false, 5)
 
-        expect(app.lastPlace).toBe(Places.HUB)
-        expect(app.history.current).toBe('hub')
-        // Built by its own flip, so it is alive and in place rather than released
-        // as a leftover of the attempt that failed
-        expect(app.getPresenter(Places.HUB)?.isReleased).toBe(false)
-        expect(app.getPresenter(Places.GUARD)).toBeUndefined()
-        // The earlier request was superseded before it ran
+        // Exactly where it was: the guard was not asked again, so it flipped nowhere
+        expect(app.lastPlace).toBe(Places.GUARD)
+        expect(app.history.current).toBe('guard')
+        expect(app.getPresenter(Places.GUARD)).toBe(guard)
+        expect(app.getPresenter(Places.HUB)).toBeUndefined()
         expect(JumpPresenter.created).toBe(jumps)
     })
 })

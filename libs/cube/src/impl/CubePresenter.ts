@@ -19,7 +19,8 @@ import {
     type IUpdateManager,
     type IPresenter,
     type AlertSeverity,
-    mkAction
+    mkAction,
+    deliverAnswer
 } from './IPresenter.js'
 
 const LOG = Logger.get('CubePresenter')
@@ -126,6 +127,19 @@ export class CubePresenter<A extends Application, S extends Scope> implements IC
         return mkAction(this, (owner ? fn.bind(owner) : fn.bind(this)) as T)
     }
 
+    /**
+     * Applies a service's answer as an action: once it arrives, in its own turn, after
+     * any flip in progress, and not at all if this presenter was released meanwhile.
+     * For a request nothing in the flip waits for; one the flip awaits writes directly.
+     */
+    public deliver<T>(
+        answer: PromiseLike<T>,
+        apply: (value: T) => unknown,
+        fail?: (caught: unknown) => unknown
+    ): Promise<void> {
+        return deliverAnswer(this, answer, apply, fail)
+    }
+
     private doUpdate(optionalScope?: Scope) {
         this.__updateManager.update(optionalScope ?? this.scope)
         this.__updateCount++
@@ -155,6 +169,16 @@ export class CubePresenter<A extends Application, S extends Scope> implements IC
 
     public updateHistory(): void {
         this.__app.updateHistory()
+    }
+
+    /**
+     * Runs `effect` once the flip in progress is committed, or at once when none is
+     * running: see `Application.afterCommit`. What `applyParameters` starts and a
+     * failed flip could not take back — a timer, a subscription, a request it does
+     * not wait for — goes through here.
+     */
+    public afterCommit(effect: () => unknown): void {
+        this.__app.afterCommit(effect)
     }
 
     public async flip(

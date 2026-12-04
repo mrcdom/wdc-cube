@@ -1,7 +1,7 @@
 import { ViewFactory } from 'wdc-cube-solid'
 import { SubscriptionsDetailScope, SubscriptionsScope } from 'wdc-cube-tutorial-presentation/subscriptions'
 
-import { SubscriptionsDetailView } from './v-subscriptions-detail'
+import { SubscriptionsDetailView } from './detail/v-subscriptions-detail'
 import { SubscriptionsView } from './v-subscriptions'
 
 export function registerViews(rv = ViewFactory.register) {

@@ -46,15 +46,22 @@ decorator plugin, and why it would break if it had to.
 ## The shape of an application
 
 ```ts
-class TodoPresenter extends CubePresenter<MainPresenter, TodoScope> {
+class TodoKeys extends RootKeys {
+    static readonly place = RootKeys.place.child('todos', async (app: RootPresenter) => {
+        const { TodoPresenter } = await import('./todo.presenter')
+        return new TodoPresenter(app)
+    })
+}
+
+class TodoPresenter extends CubePresenter<RootPresenter, TodoScope> {
     public override async applyParameters(intent: FlipIntent, initialization: boolean) {
         const keys = new TodoKeys(this.app, intent)
 
         if (initialization) {
             this.scope.actions.onClear = this.action(this.onClear)
-            this.parentSlot = keys.parentSlot
         }
 
+        this.parentSlot = keys.parentSlot
         this.parentSlot(this.scope)
         return true
     }
@@ -65,6 +72,14 @@ A presenter owns a scope and publishes it into the slot its parent offered.
 Navigation is a `FlipIntent` aimed at a `Place`; the address bar is derived from
 whatever state the presenters publish back, which is what makes deep links,
 reload and back/forward work without anyone handling them.
+
+Places are declared by the keys classes — subclasses of `CubeKeys` — each from the
+place of the keys it extends (`RootKeys` holds `Place.ROOT`), with `Place.child`
+and a factory for the presenter that owns it. The factory imports the presenter
+dynamically, because a presenter imports the keys of its children and those extend
+its own keys. The application presenter lists the places an address may name with
+`setPlaces([...])` and starts with `kickStart(RootKeys.place)`; going somewhere is
+`await new TodoKeys(app).flip()`.
 
 ## What is worth knowing
 
@@ -97,6 +112,41 @@ reports its own mutations the same way. So a presenter usually does not call
 field it deliberately left plain. `@Observable` returns a subclass, which is why
 an instance introspects as `ObservableTodoScope` rather than `TodoScope` —
 `instanceof` still holds.
+
+**A failed flip comes back exactly.** When a flip fails, the promise rejects with
+the failure and the composition is what it was before: nothing the attempt did
+can be seen, and whoever asked decides where else to go. The way back runs no
+presenter code — no `applyParameters`, so no guard, request or redirect at the
+moment something has just gone wrong. Instead, every observed value the flip
+changed (`@observe()` fields, `Scope.property`, `ObservableArray`) is recorded as
+it changes and put back, and the presenters the attempt created are released.
+A redirect runs inside the same flip, so a failure after one goes back to before
+the first.
+
+That puts three things on the presenter. What `applyParameters` changes in a
+presenter that stays on the path belongs in its scope, not in a private field —
+`Scope.property(this.scope, initial)` keeps control state the view never reads,
+journaled. What a failure could not take back — starting a timer, subscribing, a
+request whose answer would land on a composition that never came to be — goes
+through `this.afterCommit(effect)`, which runs once the flip commits, never if it
+fails, and at once when no flip is running. And what the user types, mirrored
+into a scope by a view handler, is written inside `untracked(() => …)`: a write
+made while a flip runs cannot be told from the flip's own, so it would be taken
+back with it. A notice for the user is `@observe({ kept: true })`, which a failed
+flip leaves as set. `UndoProbe`, in `wdc-cube-test`, checks all of this in any
+test that navigates.
+
+**What comes from outside runs one turn at a time.** A guarded action, a move in
+the history and an answer handed over with `this.deliver(answer, apply, fail?)`
+each take a turn, in the order they arrived; with nothing running, a turn starts
+at once and synchronously, as an action always has. A flip runs inside the turn
+that asked for it, and what arrives meanwhile waits for it to land. An action or
+an answer whose presenter the flip released is dropped when its turn comes. So
+nothing from outside writes in the middle of a flip. The one thing this asks of a
+presenter is that an action never await another action or a `deliver`: the other
+waits for the turn to end, and the turn waits for it. JavaScript cannot tell
+which code a call came from, so this is a rule rather than a check, and a turn
+that runs long with others waiting is reported.
 
 **`ScopeUtils.bind(scope, source)`** wires every action-shaped name on a scope
 (`onSomething`) to the method of that name on the source, binding it, and warns
@@ -244,13 +294,19 @@ and the timestamp are already in the clear, so the increment is small.
 
 | Group | What |
 | --- | --- |
-| Navigation | `Place`, `FlipIntent`, `CubeBuilder` (`build`, `lazyBuild`), `HistoryManager`, `PageHistoryManager`, `HistoryCodec` |
+| Navigation | `Place`, `CubeKeys`, `FlipIntent`, `HistoryManager`, `PageHistoryManager`, `HistoryCodec` |
 | Presenters | `Presenter`, `CubePresenter`, `ApplicationPresenter`, `Application` |
 | Scopes | `Scope`, `ObservableArray`, `ScopeUtils`, `@Observable`, `@observe` |
 | Updates | `CallbackManager`, `ScopeUpdateManager` |
 | Views | `createViewRegistry`, `ScopeSlot` |
 | Utilities | `Logger`, `SingletonServices`, `ReflectionUtils`, the `NOOP_*` constants |
 | Types | `IPresenter`, `ICubePresenter`, `IUpdateManager`, `AlertSeverity`, `IScope` |
+
+**Deprecated, kept for existing applications:** `CubeBuilder` (`build`,
+`lazyBuild`), `Place.creator` and `Place.UNKNOWN` — the route table and the
+`Places` table it filled. A keys class declaring `static readonly place =
+Parent.place.child(segment, factory)` replaces all three, and `setPlaces` takes
+the list of those places.
 
 `wdc-cube/codec` is a separate entry point: `createHistoryCodec`, and the
 `HistoryKey`, `HistoryKeyVersion` and `HistoryCodecOptions` types. It is the only

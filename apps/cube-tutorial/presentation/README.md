@@ -16,35 +16,58 @@ presenter that could not be separated from its view would not be one.
 ## Layout
 
 ```
-src/index.ts                cross-cutting exports: Places, initializeRoutes,
-                            registerServices
+src/index.ts                cross-cutting exports: registerServices, TutorialService
 src/modules/
-    RouteConsts.ts          the Places table (names live in each *.key.ts)
-    Routes.ts               the place tree (CubeBuilder.lazyBuild)
+    index.ts                the root's public surface (subpath /root)
+    root.key.ts             RootKeys: Place.ROOT, the composition slots, the base of every keys class
+    root.presenter.ts       RootPresenter: the application, setPlaces([...]), kickStart
+    root.scope.ts           RootScope, BodyScope, AlertScope
     <module>/
         index.ts              the module's public surface
-        <module>.key.ts       typed accessors over a FlipIntent
+        <module>.key.ts       its place (Parent.place.child), typed accessors over a FlipIntent
         <module>.presenter.ts logic
         <module>.scope.ts     observable state
+        <child>/              a place nested in this one, laid out the same way
 src/services/               TutorialService, registered as a singleton
 ```
+
+Folders mirror the place tree: the subscription detail, the place
+`/subscriptions/detail`, lives in `modules/subscriptions/detail/`. A folder keeps
+its module's name rather than the place's segment (`todo-mvc/` holds `/todos`).
+
+There is no table of places and no route file. Each keys class declares its place
+from the place of the keys it extends, and names the presenter that owns it:
+
+```ts
+export class TodoMvcKeys extends RootKeys {
+    static readonly place = RootKeys.place.child('todos', async (app: RootPresenter) => {
+        const { TodoMvcPresenter } = await import('./todo-mvc.presenter')
+        return new TodoMvcPresenter(app)
+    })
+}
+```
+
+The import is dynamic because a presenter imports the keys of its children, which
+extend its own keys: a static import here would be a cycle. `RootPresenter` lists
+the places an address can name with `setPlaces([...])` in its constructor.
 
 ## Consuming it
 
 The package is consumed as source: `exports` point at `.ts` files and whoever
 imports it compiles them. There is no build step and no `lib/` to keep in sync.
 
-Each module has its own subpath, because scope names repeat across modules —
-`MainScope` exists in both `main` and `todo-mvc`, so a single flat barrel could
-not carry them both:
+Each module has its own subpath, so a module's names only have to be unique
+within it, and a flat barrel never has to reconcile them. The root sits behind
+`/root` (its scope is `RootScope`); `MainScope` is the to-do list's main area,
+behind `/todo-mvc`:
 
 ```ts
-import { initializeRoutes, registerServices } from 'wdc-cube-tutorial-presentation'
-import { MainPresenter, MainScope } from 'wdc-cube-tutorial-presentation/main'
+import { registerServices } from 'wdc-cube-tutorial-presentation'
+import { RootPresenter, RootScope } from 'wdc-cube-tutorial-presentation/root'
 import { TodoMvcScope, ShowingOptions } from 'wdc-cube-tutorial-presentation/todo-mvc'
 ```
 
-`MainPresenter` takes a `HistoryManager`, which is an abstraction from `wdc-cube`.
+`RootPresenter` takes a `HistoryManager`, which is an abstraction from `wdc-cube`.
 The React app passes `PageHistoryManager`; another view layer passes its own.
 That injection is the only place this layer touches the outside world.
 
