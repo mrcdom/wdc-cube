@@ -53,7 +53,10 @@ async function until(condition: () => boolean, rounds = 50) {
 // root ─┬─ hub ── leaf
 //       ├─ slow
 //       ├─ jump      (flips to hub from inside its own presenter)
-//       └─ broken    (fails on the way in)
+//       ├─ broken    (fails on the way in)
+//       └─ guard ── guardBroken
+//                    (the session is lost on the way in, and it fails; restoring
+//                     the guard then asks to be taken elsewhere)
 
 const Places = {
     ROOT: Place.UNKNOWN,
@@ -61,7 +64,9 @@ const Places = {
     LEAF: Place.UNKNOWN,
     SLOW: Place.UNKNOWN,
     JUMP: Place.UNKNOWN,
-    BROKEN: Place.UNKNOWN
+    BROKEN: Place.UNKNOWN,
+    GUARD: Place.UNKNOWN,
+    GUARD_BROKEN: Place.UNKNOWN
 }
 
 class TestApp extends Application {
@@ -77,6 +82,9 @@ class TestApp extends Application {
     /** Set by a test to slow down the restoration of the root during a rollback. */
     public slowRestore = false
     public restored = false
+
+    /** Whether the session is gone, which the guard place turns away. */
+    public sessionLost = false
 
     constructor() {
         super(Places.ROOT, new MemoryHistory())
@@ -135,8 +143,11 @@ class SlowPresenter extends CubePresenter<TestApp, Scope> {
 }
 
 class JumpPresenter extends CubePresenter<TestApp, Scope> {
+    public static created = 0
+
     constructor(app: TestApp) {
         super(app, new Scope())
+        JumpPresenter.created++
     }
 
     public async go(place: Place) {
@@ -156,6 +167,34 @@ class BrokenPresenter extends CubePresenter<TestApp, Scope> {
     }
 }
 
+/** Turns a lost session away, as a sign-in guard does: by flipping elsewhere. */
+class GuardPresenter extends CubePresenter<TestApp, Scope> {
+    constructor(app: TestApp) {
+        super(app, new Scope())
+    }
+
+    public override async applyParameters(): Promise<boolean> {
+        if (this.app.sessionLost) {
+            // Two requests, as a guard and a click could make: only the last counts.
+            await this.flip(Places.JUMP)
+            await this.flip(Places.HUB)
+            return false
+        }
+        return true
+    }
+}
+
+class GuardBrokenPresenter extends CubePresenter<TestApp, Scope> {
+    constructor(app: TestApp) {
+        super(app, new Scope())
+    }
+
+    public override async applyParameters(): Promise<boolean> {
+        this.app.sessionLost = true
+        throw new Error('session lost on the way in')
+    }
+}
+
 {
     const place = Place.create
     Places.ROOT = place('root', RootPresenter)
@@ -164,6 +203,8 @@ class BrokenPresenter extends CubePresenter<TestApp, Scope> {
     Places.SLOW = place('slow', SlowPresenter, Places.ROOT)
     Places.JUMP = place('jump', JumpPresenter, Places.ROOT)
     Places.BROKEN = place('broken', BrokenPresenter, Places.ROOT)
+    Places.GUARD = place('guard', GuardPresenter, Places.ROOT)
+    Places.GUARD_BROKEN = place('guardBroken', GuardBrokenPresenter, Places.GUARD)
 }
 
 describe('CubePresenter.flip', () => {
@@ -198,6 +239,26 @@ describe('rollback', () => {
         expect(app.restored).toBe(true)
         expect(app.lastPlace).toBe(Places.HUB)
         expect(app.getPresenter(Places.BROKEN)).toBeUndefined()
+    })
+})
+
+describe('a flip asked for while a rollback restores the source', () => {
+    it('runs once the source is back, and only the latest one does', async () => {
+        const app = new TestApp()
+        await app.flip(Places.GUARD)
+        const jumps = JumpPresenter.created
+
+        await expect(app.flip(Places.GUARD_BROKEN)).rejects.toThrow('session lost on the way in')
+        await until(() => app.lastPlace === Places.HUB)
+
+        expect(app.lastPlace).toBe(Places.HUB)
+        expect(app.history.current).toBe('hub')
+        // Built by its own flip, so it is alive and in place rather than released
+        // as a leftover of the attempt that failed
+        expect(app.getPresenter(Places.HUB)?.isReleased).toBe(false)
+        expect(app.getPresenter(Places.GUARD)).toBeUndefined()
+        // The earlier request was superseded before it ran
+        expect(JumpPresenter.created).toBe(jumps)
     })
 })
 

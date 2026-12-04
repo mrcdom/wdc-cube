@@ -39,6 +39,14 @@ export class Application implements IPresenterOwner {
      */
     private __pendingLocation?: string
 
+    /**
+     * A flip asked for while a failed flip was putting the source back, run once
+     * it has. Only the latest is kept, for the same reason as
+     * {@link __pendingLocation}: however many were asked for, the last one is
+     * where the application is meant to end up.
+     */
+    private __deferredIntent?: FlipIntent
+
     private __historyChangeUnregister: () => void
 
     private __releasePhase = 0
@@ -204,6 +212,14 @@ export class Application implements IPresenterOwner {
         }
     }
 
+    /**
+     * Goes to `place`, resolving once the navigation has landed and rejecting if
+     * it failed.
+     *
+     * One exception: a flip asked for while a failed flip is restoring the source
+     * resolves at once. It runs when the restoration ends, and only if no later
+     * flip was asked for in the meantime.
+     */
     public async flip(
         place: Place,
         args?: { params?: Record<string, ValidParamTypes>; attrs?: Record<string, unknown> }
@@ -241,6 +257,21 @@ export class Application implements IPresenterOwner {
 
     protected async doFlipToNewPlace(intent: FlipIntent) {
         let context = this.__flipContext
+        if (context?.restoring) {
+            // Asked for while a failed flip restores the source: by a presenter
+            // being restored (a sign-in guard that finds the session gone) or by
+            // a click meanwhile. Joining the failed attempt, as a redirect does,
+            // built the new place into a composition about to be thrown away: it
+            // took its slot, and the rollback then released it as a leftover,
+            // leaving a dead screen under the source's address. Waiting for it
+            // here would never end, since the rollback is waiting for this call.
+            if (this.__deferredIntent) {
+                LOG.debug(`Flip to ${this.__deferredIntent} superseded by ${intent} during a rollback`)
+            }
+            this.__deferredIntent = intent
+            return
+        }
+
         if (context) {
             context.targetIntent = intent
             const level = context.incrementAndGetLevel()
@@ -265,7 +296,15 @@ export class Application implements IPresenterOwner {
                 const pending = this.__pendingLocation
                 this.__pendingLocation = undefined
 
-                if (committed && pending !== undefined && pending !== this.currentLocation()) {
+                const deferred = this.__deferredIntent
+                this.__deferredIntent = undefined
+
+                if (deferred) {
+                    // Only a rollback defers, so this flip failed and the source is
+                    // back. The deferred flip publishes its address when it lands,
+                    // or the source's when it fails too.
+                    this.followDeferred(deferred)
+                } else if (committed && pending !== undefined && pending !== this.currentLocation()) {
                     // The user moved while this flip ran. Publishing this flip's
                     // address would write over theirs and lose it, so go where they
                     // went instead; that flip publishes when it lands.
@@ -314,6 +353,12 @@ export class Application implements IPresenterOwner {
             this.flipToIntent(previousIntent).catch((caught) => {
                 LOG.error('Problems returning to source', caught)
             })
+        })
+    }
+
+    private followDeferred(intent: FlipIntent) {
+        this.flipToIntent(intent).catch((caught) => {
+            LOG.error(`Flip asked for during a rollback intent=${intent}`, caught)
         })
     }
 
