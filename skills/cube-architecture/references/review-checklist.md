@@ -52,10 +52,29 @@ rest is a suggestion.
       goes unguarded.
 - [ ] `parentSlot(this.scope)` / `dialogSlot(this.scope)` BEFORE the first network await.
       *Symptom: the previous screen freezes during the load.*
-- [ ] `applyParameters` does not wait for its own screen's load: it runs in parallel, with
-      a token, and the flip finishes right away. Only what the next level of the path
-      needs in order to decide is awaited, through a light query. *Symptom: a click during
-      a long load takes the screen back to the previous place.*
+- [ ] `applyParameters` does not wait for its own screen's load: it starts once the flip
+      commits (`this.afterCommit(...)`), with a token, and its answer comes back through
+      `this.deliver(...)`. Only what the next level of the path needs in order to decide is
+      awaited, through a light query. *Symptom: a click during a long load waits for it; a
+      failed navigation starts a load for a screen that never came to be.*
+- [ ] What `applyParameters` of a presenter that stays on the path changes lives in the
+      scope or in `Scope.property(this.scope, ...)`, never in a private field - including
+      what `publishParameters` writes (rule 18). The request token is the exception: it
+      stays private. *Symptom: after a failed navigation the address names where it tried to
+      go, or coming back there does not reload; the undo probe reports the field.*
+- [ ] Timers, subscriptions and loads started by a navigation go through `afterCommit`.
+      *Symptom: after a failed navigation a clock is frozen, or a request runs for a screen
+      that was never shown.*
+- [ ] Nothing writes to a scope after an `await` outside an action or the flip it belongs
+      to: answers go through `deliver`, timers call an action or write with `untracked`
+      (rule 19). *Symptom: a value appears and, after a navigation that failed meanwhile,
+      disappears.*
+- [ ] The typing mirror writes with `untracked`; an alert or notice is
+      `@observe({ kept: true })`. *Symptom: text typed during a navigation vanishes; the
+      alert explaining a failure vanishes with it.*
+- [ ] An action does not await another action nor a `deliver` - it calls the method.
+      *Symptom: the screen freezes, and the log says a turn has been held with others
+      waiting.*
 - [ ] A request that can cross with another uses a token (`++this.pending`) and discards
       the one that lost. *Symptom: a fast filter shows an old result.*
 - [ ] No `update()` right after writing to an `@observe()`.

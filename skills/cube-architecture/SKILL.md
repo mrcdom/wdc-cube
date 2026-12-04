@@ -394,8 +394,12 @@ More items, organized for review: [references/review-checklist.md](references/re
     land, and an action or an answer whose presenter the flip released is DROPPED when its
     turn comes. So nothing from outside writes in the middle of a flip, and a failed flip
     takes back only what it did. Therefore:
-    - an answer that nothing in the flip waits for (a load started from `afterCommit`)
-      goes through `this.deliver(...)`, never a bare `await` that writes when it lands;
+    - any code that writes to a scope after an `await`, outside an action and outside the
+      flip it belongs to, takes a turn: an answer goes through `this.deliver(...)` (a load
+      started from `afterCommit` is the usual case), and a timer either calls an action or
+      writes with `untracked`. A bare `await` that writes when it lands bypasses the turns:
+      it can land in the middle of a flip, and a flip that fails takes it back. The undo
+      probe cannot see this, so it is a rule to keep, not a check;
     - a load the flip itself awaits, and a load inside an action, write directly: the flip
       or the action already holds the turn;
     - an action NEVER awaits another action, nor a `deliver`: the other one waits for this
