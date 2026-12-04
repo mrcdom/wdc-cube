@@ -1,6 +1,6 @@
-import type { RootPresenter } from '../root.presenter'
-import { SubscriptionsKeys } from './subscriptions.key'
-import { type SiteItemType } from '../../services/TutorialService'
+import type { RootPresenter } from '../../root.presenter'
+import { SubscriptionsKeys } from '../subscriptions.key'
+import { type SiteItemType } from '../../../services/TutorialService'
 
 /** This file's name prefix - unique in the application. */
 const PREFIX = 'sd'

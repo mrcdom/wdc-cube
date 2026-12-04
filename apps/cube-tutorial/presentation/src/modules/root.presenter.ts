@@ -11,7 +11,7 @@ import {
 import { RootKeys } from './root.key'
 import { TodoMvcKeys } from './todo-mvc/todo-mvc.key'
 import { SubscriptionsKeys } from './subscriptions/subscriptions.key'
-import { SubscriptionsDetailKeys } from './subscriptions/subscriptions-detail.key'
+import { SubscriptionsDetailKeys } from './subscriptions/detail/subscriptions-detail.key'
 import { RestrictedKeys } from './restricted/restricted.key'
 import { RootScope, BodyScope, AlertScope, IDialogScope } from './root.scope'
 

@@ -2,8 +2,8 @@ import type { Textfield } from '@spectrum-web-components/textfield'
 
 import { SubscriptionsDetailScope } from 'wdc-cube-tutorial-presentation/subscriptions'
 
-import { AppElement, type AppDom } from '../../widgets'
-import Css from './subscriptions.module.scss'
+import { AppElement, type AppDom } from '../../../widgets'
+import Css from '../subscriptions.module.scss'
 
 export class SubscriptionsDetailView extends AppElement<SubscriptionsDetailScope> {
     private blurb!: HTMLParagraphElement

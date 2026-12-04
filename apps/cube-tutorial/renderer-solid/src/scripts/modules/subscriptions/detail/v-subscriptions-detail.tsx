@@ -5,8 +5,8 @@ import { type JSX } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { SubscriptionsDetailScope } from 'wdc-cube-tutorial-presentation/subscriptions'
 
-import RootCss from '../root.module.scss'
-import Css from './subscriptions.module.scss'
+import RootCss from '../../root.module.scss'
+import Css from '../subscriptions.module.scss'
 
 export function SubscriptionsDetailView(props: ViewProps<SubscriptionsDetailScope>): JSX.Element {
     return (

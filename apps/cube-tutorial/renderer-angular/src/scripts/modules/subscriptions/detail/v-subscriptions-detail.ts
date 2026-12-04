@@ -9,7 +9,7 @@ import { SubscriptionsDetailScope } from 'wdc-cube-tutorial-presentation/subscri
     selector: 'v-subscriptions-detail',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MatButtonModule, MatFormFieldModule, MatInputModule],
-    styleUrl: './subscriptions.scss',
+    styleUrl: '../subscriptions.scss',
     template: `
         <h2 class="dialog-title">Subscribe</h2>
         <div class="dialog-content">

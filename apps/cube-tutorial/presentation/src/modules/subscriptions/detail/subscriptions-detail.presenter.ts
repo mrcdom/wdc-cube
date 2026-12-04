@@ -1,7 +1,7 @@
 import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
-import { RootPresenter } from '../root.presenter'
-import { TutorialService, type SiteItemType } from '../../services/TutorialService'
-import { SubscriptionsKeys } from './subscriptions.key'
+import { RootPresenter } from '../../root.presenter'
+import { TutorialService, type SiteItemType } from '../../../services/TutorialService'
+import { SubscriptionsKeys } from '../subscriptions.key'
 import { SubscriptionsDetailKeys } from './subscriptions-detail.key'
 import { SubscriptionsDetailScope } from './subscriptions-detail.scope'
 

@@ -2,7 +2,7 @@ import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cub
 import { RootPresenter } from '../root.presenter'
 import { TutorialService, type SiteItemType } from '../../services/TutorialService'
 import { SubscriptionsKeys } from './subscriptions.key'
-import { SubscriptionsDetailKeys } from './subscriptions-detail.key'
+import { SubscriptionsDetailKeys } from './detail/subscriptions-detail.key'
 import { SubscriptionsScope } from './subscriptions.scope'
 
 const LOG = Logger.get('SubscriptionsPresenter')
