@@ -21,21 +21,21 @@
     "compile": "ng-packagr -p ng-package.json -c tsconfig.lib.json"
   },
   "peerDependencies": {
-    "wdc-cube": "workspace:^",
     "@angular/common": "^22.0.0",
-    "@angular/core": "^22.0.0"
+    "@angular/core": "^22.0.0",
+    "wdc-cube": "workspace:^"
   },
   "devDependencies": {
-    "@angular/common": "^22.1.5",
-    "@angular/compiler": "^22.1.5",
-    "@angular/compiler-cli": "^22.1.5",
-    "@angular/core": "^22.1.5",
-    "@angular/platform-browser": "^22.1.5",
-    "jsdom": "^30.0.1",
-    "ng-packagr": "^22.1.1",
+    "@angular/common": "^22.3.2",
+    "@angular/compiler": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.2",
+    "@angular/core": "^22.3.2",
+    "@angular/platform-browser": "^22.3.2",
+    "jsdom": "^31.0.1",
+    "ng-packagr": "^22.3.0",
     "rxjs": "^7.8.2",
     "typescript": "6.0.3",
-    "vitest": "^5.0.5",
+    "vitest": "^5.1.2",
     "wdc-cube": "workspace:*",
     "zone.js": "~0.16.0"
   },
