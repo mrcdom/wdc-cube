@@ -136,6 +136,18 @@ back with it. A notice for the user is `@observe({ kept: true })`, which a faile
 flip leaves as set. `UndoProbe`, in `wdc-cube-test`, checks all of this in any
 test that navigates.
 
+**What comes from outside runs one turn at a time.** A guarded action, a move in
+the history and an answer handed over with `this.deliver(answer, apply, fail?)`
+each take a turn, in the order they arrived; with nothing running, a turn starts
+at once and synchronously, as an action always has. A flip runs inside the turn
+that asked for it, and what arrives meanwhile waits for it to land. An action or
+an answer whose presenter the flip released is dropped when its turn comes. So
+nothing from outside writes in the middle of a flip. The one thing this asks of a
+presenter is that an action never await another action or a `deliver`: the other
+waits for the turn to end, and the turn waits for it. JavaScript cannot tell
+which code a call came from, so this is a rule rather than a check, and a turn
+that runs long with others waiting is reported.
+
 **`ScopeUtils.bind(scope, source)`** wires every action-shaped name on a scope
 (`onSomething`) to the method of that name on the source, binding it, and warns
 for any it cannot find. It is the bulk alternative to assigning each action in

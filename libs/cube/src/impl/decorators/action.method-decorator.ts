@@ -9,6 +9,7 @@
 import { isFunction } from '../utils/TypeGuards.js'
 
 import { type IPresenter, actionOnCatch, actionOnFinally, isPromiseLike } from '../IPresenter.js'
+import { ActionQueue } from '../ActionQueue.js'
 
 /**
  * Wraps a presenter method with the action guard: error reporting, automatic
@@ -43,7 +44,11 @@ export function action() {
 function actionFn(impl: (...args: unknown[]) => Promise<void>) {
     return function (this: IPresenter, ...args: unknown[]): Promise<void> {
         const fnName = `${this.constructor.name}.${impl.name}`
+        const run = () => guarded.call(this, fnName, args)
+        return Promise.resolve(ActionQueue.singleton().run(this, fnName, run)).then(() => undefined)
+    }
 
+    function guarded(this: IPresenter, fnName: string, args: unknown[]): Promise<void> {
         try {
             const result = impl.call(this, ...args) as unknown
 

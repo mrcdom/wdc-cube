@@ -387,6 +387,25 @@ More items, organized for review: [references/review-checklist.md](references/re
     - `UndoProbe` from `wdc-cube-test` checks all of this in any test that navigates: it
       rehearses each flip, fails it at the commit, and reports what did not come back.
 
+19. **What reaches the presentation from outside runs one turn at a time.** A view's
+    action (`this.action(fn)`), a move in the history, and an answer handed over with
+    `this.deliver(promise, apply, fail?)` each take a turn, in the order they arrived. A
+    flip runs inside the turn that asked for it; what arrives meanwhile waits for it to
+    land, and an action or an answer whose presenter the flip released is DROPPED when its
+    turn comes. So nothing from outside writes in the middle of a flip, and a failed flip
+    takes back only what it did. Therefore:
+    - an answer that nothing in the flip waits for (a load started from `afterCommit`)
+      goes through `this.deliver(...)`, never a bare `await` that writes when it lands;
+    - a load the flip itself awaits, and a load inside an action, write directly: the flip
+      or the action already holds the turn;
+    - an action NEVER awaits another action, nor a `deliver`: the other one waits for this
+      turn to end, which is never. A guarded action called before the caller's first
+      `await` runs within the same turn; after it, it deadlocks. Call the method, not the
+      action. A turn that runs long with others waiting is reported in the log;
+    - a slow action holds the turn, so it shows its own progress in its scope (`saving`);
+    - the mirrors of what the user types (`onSync...`, written with `untracked`) are not
+      actions and stay immediate.
+
 ## Which kind of presenter you are writing
 
 The first four take part in the cube (they have a place and fulfil the contract). The last

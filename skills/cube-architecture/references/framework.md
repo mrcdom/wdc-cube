@@ -77,6 +77,10 @@ decorator plugin in Babel BREAKS it.
 - `@observe({ kept: true })`: a value a failed flip leaves as set (a notice for the user).
 - `untracked(() => write)`: a write outside the journal (what the user types, mirrored by a
   view handler), which a failed flip in the meantime does not take back.
+- Turns: a guarded action, a move in the history and `this.deliver(answer, apply, fail?)`
+  run one at a time. A flip runs inside the turn that asked for it; what arrives meanwhile
+  waits, and is dropped if its presenter was released. An action never awaits another
+  action. Rule 19 of the skill.
 - `publishParameters(intent)`: each live presenter writes what it shows. The URL is the sum.
 - `this.updateHistory()`: republishes the URL from the state, without navigating. It is
   what you call after changing the state of your own place.

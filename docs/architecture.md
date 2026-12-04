@@ -91,6 +91,9 @@ imperative "show this component".
    not wait for) are kept with `afterCommit` and run only once it commits
 6. Either way, the URL is rewritten from the live presenters, by asking each one
    to `publishParameters(intent)`
+7. A flip runs inside a turn. Actions, moves in the history and answers delivered
+   with `deliver` take turns one at a time, so whatever arrives while a flip runs
+   waits for it to land, and is dropped if the flip released its presenter
 
 Two consequences worth internalising:
 

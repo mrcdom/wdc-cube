@@ -16,7 +16,8 @@ import { FlipContext } from './FlipContext.js'
 import { Scope } from './Scope.js'
 import { ScopeUpdateManager } from './Presenter.js'
 
-import { type IUpdateManager, type ICubePresenter, type IPresenter, mkAction } from './IPresenter.js'
+import { type IUpdateManager, type ICubePresenter, type IPresenter, mkAction, deliverAnswer } from './IPresenter.js'
+import { ActionQueue } from './ActionQueue.js'
 
 const LOG = Logger.get('ApplicationPresenter')
 
@@ -97,6 +98,19 @@ export class ApplicationPresenter<S extends Scope> extends Application implement
         return mkAction(this, (owner ? fn.bind(owner) : fn.bind(this)) as T)
     }
 
+    /**
+     * Applies a service's answer as an action: once it arrives, in its own turn, after
+     * any flip in progress, and not at all if this presenter was released meanwhile.
+     * For a request nothing in the flip waits for; one the flip awaits writes directly.
+     */
+    public deliver<T>(
+        answer: PromiseLike<T>,
+        apply: (value: T) => unknown,
+        fail?: (caught: unknown) => unknown
+    ): Promise<void> {
+        return deliverAnswer(this, answer, apply, fail)
+    }
+
     protected doUpdate(optionalScope?: Scope) {
         this.__scopeUpdateManager.update(optionalScope ?? this.scope)
         this.__updateCount++
@@ -114,7 +128,15 @@ export class ApplicationPresenter<S extends Scope> extends Application implement
 
     // :: ICubePresenter Api
 
+    /**
+     * Opens the application at the address in the history, or at `safePlace` when
+     * that fails. A turn of its own: an action that arrives while it opens waits.
+     */
     public async kickStart(safePlace: Place) {
+        await ActionQueue.singleton().run(this, 'kickStart', () => this.doKickStart(safePlace))
+    }
+
+    private async doKickStart(safePlace: Place) {
         let intent = this.newIntentFromString(this.historyManager.location)
         try {
             await this.applyParameters(intent.redirect(this.rootPlace), true, true)

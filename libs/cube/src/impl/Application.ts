@@ -13,6 +13,7 @@ import { FlipIntent, ValidParamTypes } from './FlipIntent.js'
 import { HistoryManager } from './HistoryManager.js'
 import { FlipContext } from './FlipContext.js'
 import { ScopeJournal } from './ScopeJournal.js'
+import { ActionQueue } from './ActionQueue.js'
 
 import type { AlertSeverity, ICubePresenter, IPresenterOwner } from './IPresenter.js'
 
@@ -279,7 +280,7 @@ export class Application implements IPresenterOwner {
     }
 
     protected async doFlipToNewPlace(intent: FlipIntent) {
-        let context = this.__flipContext
+        const context = this.__flipContext
         if (context?.rollingBack) {
             // Only a presenter's release runs while a failed flip is undone, and a
             // flip from there would build into a composition being thrown away.
@@ -291,58 +292,70 @@ export class Application implements IPresenterOwner {
             const level = context.incrementAndGetLevel()
             await this.applyPathParameters(context, level)
         } else {
-            const probe = this[FLIP_PROBE]
-            if (probe && !this.__rehearsing) {
-                await probe(intent, () => this.rehearse(intent))
-
-                // A flip that started while the probe ran is the one in progress
-                // now, and this one joins it as any flip asked for meanwhile does.
-                if (this.__flipContext) {
-                    await this.doFlipToNewPlace(intent)
-                    return
-                }
-            }
-
-            context = new FlipContext(this, intent)
-            let committed = false
-            let effects: Array<() => unknown> = []
+            // A turn of its own when none is running - a flip asked for from outside any
+            // action, as a test or a bootstrap does - so actions that arrive meanwhile
+            // wait for it. Asked for inside a turn, it is part of that turn.
+            const close = ActionQueue.singleton().hold(`flip to ${intent}`)
             try {
-                this.__flipContext = context
-                ScopeJournal.active = context.journal
-
-                await this.applyPathParameters(context, 0)
-
-                context.commit(this.__presenterMap)
-                this.__lastPlace = context.committedPlace
-                committed = true
-                effects = context.takeEffects()
-            } catch (caught) {
-                context.rollback()
-                throw caught
+                await this.doTopLevelFlip(intent)
             } finally {
-                this.__flipContext = undefined
-                ScopeJournal.active = undefined
+                close?.()
+            }
+        }
+    }
 
-                try {
-                    const pending = this.__pendingLocation
-                    this.__pendingLocation = undefined
+    private async doTopLevelFlip(intent: FlipIntent) {
+        const probe = this[FLIP_PROBE]
+        if (probe && !this.__rehearsing) {
+            await probe(intent, () => this.rehearse(intent))
 
-                    if (committed && pending !== undefined && pending !== this.currentLocation()) {
-                        // The user moved while this flip ran. Publishing this flip's
-                        // address would write over theirs and lose it, so go where they
-                        // went instead; that flip publishes when it lands.
-                        this.followHistory(pending)
-                    } else {
-                        // A failed attempt drops the pending move: it was asked of a
-                        // state that never came to be.
-                        this.updateHistory()
-                    }
-                } finally {
-                    // Last, once the flip is over and its address published, and even
-                    // if publishing failed: the flip was committed. They run outside any
-                    // flip, so nothing they change is journaled.
-                    this.runEffects(effects)
+            // A flip that started while the probe ran is the one in progress
+            // now, and this one joins it as any flip asked for meanwhile does.
+            if (this.__flipContext) {
+                await this.doFlipToNewPlace(intent)
+                return
+            }
+        }
+
+        const context = new FlipContext(this, intent)
+        let committed = false
+        let effects: Array<() => unknown> = []
+        try {
+            this.__flipContext = context
+            ScopeJournal.active = context.journal
+
+            await this.applyPathParameters(context, 0)
+
+            context.commit(this.__presenterMap)
+            this.__lastPlace = context.committedPlace
+            committed = true
+            effects = context.takeEffects()
+        } catch (caught) {
+            context.rollback()
+            throw caught
+        } finally {
+            this.__flipContext = undefined
+            ScopeJournal.active = undefined
+
+            try {
+                const pending = this.__pendingLocation
+                this.__pendingLocation = undefined
+
+                if (committed && pending !== undefined && pending !== this.currentLocation()) {
+                    // The user moved while this flip ran. Publishing this flip's
+                    // address would write over theirs and lose it, so go where they
+                    // went instead; that flip publishes when it lands.
+                    this.queueHistory(pending)
+                } else {
+                    // A failed attempt drops the pending move: it was asked of a
+                    // state that never came to be.
+                    this.updateHistory()
                 }
+            } finally {
+                // Last, once the flip is over and its address published, and even
+                // if publishing failed: the flip was committed. They run outside any
+                // flip, so nothing they change is journaled.
+                this.runEffects(effects)
             }
         }
     }
@@ -397,7 +410,7 @@ export class Application implements IPresenterOwner {
         if (this.__flipContext) {
             this.__pendingLocation = location
         } else if (location !== this.currentLocation()) {
-            this.followHistory(location)
+            this.queueHistory(location)
         }
     }
 
@@ -405,16 +418,31 @@ export class Application implements IPresenterOwner {
         return this.newFlipIntent(this.lastPlace).toString()
     }
 
-    private followHistory(location: string) {
+    /**
+     * Follows a move in the history as a turn of its own: after whatever is running,
+     * an action or a flip, and holding the turn until its flip lands.
+     */
+    private queueHistory(location: string) {
+        void ActionQueue.singleton().run(this, 'history', () => this.followHistory(location))
+    }
+
+    private async followHistory(location: string): Promise<void> {
+        // Read when the turn comes: an earlier turn may have taken the application there.
+        if (location === this.currentLocation()) {
+            return
+        }
+
         const previousIntent = this.newFlipIntent(this.lastPlace)
 
-        this.flipToIntentString(location).catch((caught) => {
+        try {
+            await this.flipToIntentString(location)
+        } catch (caught) {
             LOG.error(`Invalid history location intent=${location}`, caught)
 
-            this.flipToIntent(previousIntent).catch((caught) => {
+            await this.flipToIntent(previousIntent).catch((caught) => {
                 LOG.error('Problems returning to source', caught)
             })
-        })
+        }
     }
 
     /**
