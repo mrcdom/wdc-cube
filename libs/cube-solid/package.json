@@ -38,7 +38,7 @@
     "wdc-cube": "workspace:^"
   },
   "devDependencies": {
-    "jsdom": "^30.0.1",
+    "jsdom": "^31.0.1",
     "solid-js": "^2.0.4",
     "vitest": "^5.1.2",
     "wdc-cube": "workspace:*"
