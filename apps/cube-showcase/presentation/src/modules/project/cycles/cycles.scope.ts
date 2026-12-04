@@ -1,6 +1,6 @@
 import { Observable, observe, Scope } from 'wdc-cube'
 
-import type { Id } from '../../domain'
+import type { Id } from '../../../domain'
 
 @Observable
 export class CycleCardScope extends Scope {

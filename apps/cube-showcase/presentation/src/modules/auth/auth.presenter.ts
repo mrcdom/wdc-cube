@@ -2,7 +2,7 @@ import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cub
 
 import { ShowcaseService } from '../../services'
 import type { RootPresenter } from '../root.presenter'
-import { ProjectsKeys } from '../projects/projects.key'
+import { ProjectsKeys } from '../project/projects/projects.key'
 import { SignInKeys } from './auth.key'
 import { SignInScope } from './auth.scope'
 

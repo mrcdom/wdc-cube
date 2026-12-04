@@ -8,7 +8,7 @@ import {
     StatScope
 } from 'wdc-cube-showcase-presentation/dashboard'
 
-import { priorityColour, stateColour } from '../../palette'
+import { priorityColour, stateColour } from '../../../palette'
 import Css from './dashboard.module.scss'
 
 /**

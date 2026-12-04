@@ -1,6 +1,6 @@
 import { Observable, observe, Scope } from 'wdc-cube'
 
-import type { Project } from '../../domain'
+import type { Project } from '../../../domain'
 
 /** One project card. A scope per row, which is what lets a row redraw alone. */
 @Observable

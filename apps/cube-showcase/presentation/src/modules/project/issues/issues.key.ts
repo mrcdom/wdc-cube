@@ -1,6 +1,6 @@
-import type { RootPresenter } from '../root.presenter'
-import type { Id, IssuePriority, IssueState } from '../../domain'
-import { ProjectKeys } from '../project/project.key'
+import type { RootPresenter } from '../../root.presenter'
+import type { Id, IssuePriority, IssueState } from '../../../domain'
+import { ProjectKeys } from '../project.key'
 
 /** Which drawing of the same list of issues. */
 export type IssueView = 'list' | 'board' | 'table'

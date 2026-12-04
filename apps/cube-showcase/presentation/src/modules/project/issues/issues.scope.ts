@@ -1,6 +1,6 @@
 import { Observable, observe, Scope } from 'wdc-cube'
 
-import type { Id, IssuePriority, IssueState } from '../../domain'
+import type { Id, IssuePriority, IssueState } from '../../../domain'
 import type { IssueView } from './issues.key'
 
 /** One issue, wherever it is drawn. The same scope fills a row and a card. */

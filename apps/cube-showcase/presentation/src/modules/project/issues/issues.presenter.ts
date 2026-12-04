@@ -10,11 +10,11 @@ import {
     type IssuePriority,
     type IssueState,
     type Member
-} from '../../domain'
-import { ShowcaseService } from '../../services'
-import type { RootPresenter } from '../root.presenter'
-import type { ProjectPresenter } from '../project/project.presenter'
-import { IssueDetailKeys } from './issue-detail.key'
+} from '../../../domain'
+import { ShowcaseService } from '../../../services'
+import type { RootPresenter } from '../../root.presenter'
+import type { ProjectPresenter } from '../project.presenter'
+import { IssueDetailKeys } from './detail/issue-detail.key'
 import { IssuesKeys, type IssueView } from './issues.key'
 import { BoardColumnScope, FilterOptionScope, FilterScope, IssueRowScope, IssuesScope } from './issues.scope'
 

@@ -1,6 +1,6 @@
-import type { RootPresenter } from '../root.presenter'
-import type { Id, Issue } from '../../domain'
-import { IssuesKeys } from './issues.key'
+import type { RootPresenter } from '../../../root.presenter'
+import type { Id, Issue } from '../../../../domain'
+import { IssuesKeys } from '../issues.key'
 
 /** Prefix for the names in this file - unique in the application. */
 const PREFIX = 'dt'

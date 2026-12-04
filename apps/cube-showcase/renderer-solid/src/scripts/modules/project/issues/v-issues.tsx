@@ -4,7 +4,7 @@ import type { ViewProps } from 'wdc-cube-solid'
 import { STATE_LABELS, type IssuePriority, type IssueState } from 'wdc-cube-showcase-presentation/domain'
 import { BoardColumnScope, FilterScope, IssueRowScope, IssuesScope } from 'wdc-cube-showcase-presentation/issues'
 
-import { PRIORITY_EMPTY, priorityColour, stateColour } from '../../palette'
+import { PRIORITY_EMPTY, priorityColour, stateColour } from '../../../palette'
 import { useDraggableCard, useDropColumn } from './dnd'
 import { IssuesTableView } from './v-issues-table'
 import Css from './issues.module.scss'

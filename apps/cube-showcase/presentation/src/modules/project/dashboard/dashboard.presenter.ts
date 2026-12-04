@@ -10,11 +10,11 @@ import {
     type IssuePriority,
     type IssueState,
     type Member
-} from '../../domain'
-import { ShowcaseService } from '../../services'
+} from '../../../domain'
+import { ShowcaseService } from '../../../services'
 import { IssuesKeys } from '../issues/issues.key'
-import type { RootPresenter } from '../root.presenter'
-import type { ProjectPresenter } from '../project/project.presenter'
+import type { RootPresenter } from '../../root.presenter'
+import type { ProjectPresenter } from '../project.presenter'
 import { DashboardKeys } from './dashboard.key'
 import { BarScope, DashboardScope, PersonLoadScope, SliceScope, StatScope } from './dashboard.scope'
 

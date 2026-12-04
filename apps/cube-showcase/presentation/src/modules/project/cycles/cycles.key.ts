@@ -1,5 +1,5 @@
-import type { RootPresenter } from '../root.presenter'
-import { ProjectKeys } from '../project/project.key'
+import type { RootPresenter } from '../../root.presenter'
+import { ProjectKeys } from '../project.key'
 
 export class CyclesKeys extends ProjectKeys {
     static readonly place = ProjectKeys.place.child('cycles', async (app: RootPresenter) => {

@@ -1,5 +1,5 @@
-import type { RootPresenter } from '../root.presenter'
-import { ProjectKeys } from '../project/project.key'
+import type { RootPresenter } from '../../root.presenter'
+import { ProjectKeys } from '../project.key'
 
 export class DashboardKeys extends ProjectKeys {
     static readonly place = ProjectKeys.place.child('dashboard', async (app: RootPresenter) => {

@@ -1,9 +1,9 @@
 import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
 
-import type { Cycle, Id } from '../../domain'
-import { ShowcaseService } from '../../services'
+import type { Cycle, Id } from '../../../domain'
+import { ShowcaseService } from '../../../services'
 import { IssuesKeys } from '../issues/issues.key'
-import type { RootPresenter } from '../root.presenter'
+import type { RootPresenter } from '../../root.presenter'
 import { CyclesKeys } from './cycles.key'
 import { CycleCardScope, CyclesScope } from './cycles.scope'
 

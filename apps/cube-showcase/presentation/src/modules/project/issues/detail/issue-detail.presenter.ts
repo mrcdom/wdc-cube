@@ -1,11 +1,18 @@
 import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
 
-import { PRIORITY_LABELS, STATE_LABELS, type Id, type Issue, type IssuePriority, type IssueState } from '../../domain'
-import { ShowcaseService } from '../../services'
-import type { RootPresenter } from '../root.presenter'
+import {
+    PRIORITY_LABELS,
+    STATE_LABELS,
+    type Id,
+    type Issue,
+    type IssuePriority,
+    type IssueState
+} from '../../../../domain'
+import { ShowcaseService } from '../../../../services'
+import type { RootPresenter } from '../../../root.presenter'
 import { IssueDetailKeys } from './issue-detail.key'
 import { IssueDetailScope } from './issue-detail.scope'
-import { IssuesKeys } from './issues.key'
+import { IssuesKeys } from '../issues.key'
 
 const LOG = Logger.get('Showcase.IssueDetailPresenter')
 

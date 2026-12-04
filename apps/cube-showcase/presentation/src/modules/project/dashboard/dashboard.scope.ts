@@ -1,6 +1,6 @@
 import { Observable, observe, Scope } from 'wdc-cube'
 
-import type { IssuePriority, IssueState } from '../../domain'
+import type { IssuePriority, IssueState } from '../../../domain'
 
 /** One headline number, and how it moved. */
 @Observable

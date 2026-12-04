@@ -1,10 +1,10 @@
 import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
 
-import type { Member, Project } from '../../domain'
-import { ShowcaseService } from '../../services'
+import type { Member, Project } from '../../../domain'
+import { ShowcaseService } from '../../../services'
 import { DashboardKeys } from '../dashboard/dashboard.key'
-import type { RootPresenter } from '../root.presenter'
-import type { ProjectPresenter } from '../project/project.presenter'
+import type { RootPresenter } from '../../root.presenter'
+import type { ProjectPresenter } from '../project.presenter'
 import { ProjectsKeys } from './projects.key'
 import { ProjectCardScope, ProjectsScope } from './projects.scope'
 
