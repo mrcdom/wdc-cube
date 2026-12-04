@@ -100,6 +100,12 @@ export class IssuesPresenter extends CubePresenter<MainPresenter, IssuesScope> {
      */
     private pending = 0
 
+    /**
+     * The search the box was last set to by a request, as opposed to what the
+     * reader has typed into it since.
+     */
+    private shownSearch?: string
+
     public constructor(app: MainPresenter) {
         super(app, new IssuesScope())
     }
@@ -276,7 +282,14 @@ export class IssuesPresenter extends CubePresenter<MainPresenter, IssuesScope> {
         this.scope.view = target.view
         this.scope.sortField = (target.sort ?? '').replace('-', '')
         this.scope.sortDescending = (target.sort ?? '').startsWith('-')
-        this.scope.search = target.search ?? ''
+        // Only when the search itself changes. Every arrival comes through here —
+        // opening an issue reapplies this place, and so does a failed flip putting
+        // it back — and writing the box each time threw away whatever the reader
+        // had typed and not yet submitted.
+        if (target.search !== this.shownSearch) {
+            this.shownSearch = target.search
+            this.scope.search = target.search ?? ''
+        }
         this.buildFilters(target)
     }
 
@@ -423,6 +436,8 @@ export class IssuesPresenter extends CubePresenter<MainPresenter, IssuesScope> {
     }
 
     protected async onClearFilters() {
+        // Clearing empties the box too, even when what is in it was never submitted.
+        this.scope.search = ''
         await this.go(UNFILTERED)
     }
 
