@@ -14,6 +14,10 @@ export type CubeTree = {
     [key: string]: CubeTree | PlaceCreator
 }
 
+/**
+ * @deprecated Declare places in the keys classes, with `Parent.place.child(segment,
+ * factory)`, and hand the application the list of them with `setPlaces`.
+ */
 export class CubeBuilder {
     public static build(routers: CubeTree) {
         for (const [key, value] of Object.entries(routers)) {

@@ -219,9 +219,18 @@ export class Application implements IPresenterOwner {
         this.historyManager.update(this, this.lastPlace)
     }
 
-    protected setPlaces(places: Record<string, Place>) {
+    /**
+     * The places an address can name: the application's own list of them, or the
+     * older table of `Places`. A place left out cannot be reached by address.
+     */
+    protected setPlaces(places: Iterable<Place> | Record<string, Place>) {
         this.__placeMap.clear()
-        for (const place of Object.values(places)) {
+        const list = Symbol.iterator in places ? places : Object.values(places)
+        for (const place of list) {
+            const other = this.__placeMap.get(place.name)
+            if (other && other !== place) {
+                LOG.warn(`Two places are named "${place.name}"; an address naming it reaches only the later one`)
+            }
             this.__placeMap.set(place.name, place)
         }
     }

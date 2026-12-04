@@ -13,7 +13,8 @@ export { ReflectionUtils } from './impl/utils/ReflectionUtils.js'
 export { SingletonServices, type ServiceLike } from './impl/utils/SingletonServices.js'
 
 // :: Cube
-export { Place, type PlaceCreator } from './impl/Place.js'
+export { Place, type PlaceCreator, type PresenterFactory } from './impl/Place.js'
+export { CubeKeys } from './impl/CubeKeys.js'
 export { FlipIntent } from './impl/FlipIntent.js'
 export { HistoryManager } from './impl/HistoryManager.js'
 export { PageHistoryManager } from './impl/PageHistoryManager.js'

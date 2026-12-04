@@ -133,8 +133,8 @@ export class FlipContext {
 
             if (presenter) {
                 result = await presenter.applyParameters(this.__targetIntent, false, latest)
-            } else if (place.presenterCtor) {
-                const presenter = new place.presenterCtor(this.__app)
+            } else if (place.presenterFactory) {
+                const presenter = place.presenterFactory(this.__app)
                 this.__presenterMap.set(place.id, presenter)
                 result = await presenter.applyParameters(this.__targetIntent, true, latest)
                 presenter.update()
