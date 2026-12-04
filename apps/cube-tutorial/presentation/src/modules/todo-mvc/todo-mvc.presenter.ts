@@ -144,7 +144,16 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
     /** What follows the list on screen, and a failed flip could not take back. */
     private startUser() {
         this.syncClock()
-        this.loadData().catch((caught) => this.app.unexpected('Loading the to-do list', caught))
+
+        // Nothing in the flip waits for this load, so its answer is delivered: applied
+        // in a turn of its own, after any flip in progress, and dropped if this
+        // presenter was released meanwhile.
+        const token = ++this.pending
+        void this.deliver(
+            tutorialService.fetchTodos(this.userId()),
+            (todos) => this.showTodos(token, todos),
+            (caught) => this.app.unexpected('Loading the to-do list', caught)
+        )
     }
 
     /** The clock ticks only for the stress list. */
@@ -157,9 +166,13 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
         }
     }
 
+    /** Within an action, which holds the turn while it waits: the answer is written directly. */
     private async loadData() {
         const token = ++this.pending
-        const todos = await tutorialService.fetchTodos(this.userId())
+        this.showTodos(token, await tutorialService.fetchTodos(this.userId()))
+    }
+
+    private showTodos(token: number, todos: TodoType[]) {
         if (token !== this.pending) {
             return
         }

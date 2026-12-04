@@ -43,7 +43,15 @@ export class SubscriptionsPresenter extends CubePresenter<RootPresenter, Subscri
 
             // Loaded in parallel. The dialog below this place does not need the list, and
             // waiting here would leave a cold start into it with an empty body meanwhile.
-            this.afterCommit(() => this.loadSites().catch((caught) => this.app.unexpected('Loading the sites', caught)))
+            this.afterCommit(() =>
+                this.deliver(
+                    tutorialService.fetchSubscribleSites(),
+                    (sites) => {
+                        this.scope.sites = sites
+                    },
+                    (caught) => this.app.unexpected('Loading the sites', caught)
+                )
+            )
 
             LOG.info('Initialized')
         }
@@ -53,10 +61,6 @@ export class SubscriptionsPresenter extends CubePresenter<RootPresenter, Subscri
         }
 
         return true
-    }
-
-    private async loadSites() {
-        this.scope.sites = await tutorialService.fetchSubscribleSites()
     }
 
     protected async onItemClicked(item: SiteItemType) {

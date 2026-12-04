@@ -87,9 +87,7 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
             // waits for the commit, in parallel, so the flip ends here.
             this.siteId(siteId)
             this.scope.site = undefined
-            this.afterCommit(() =>
-                this.showSite(siteId, arrived).catch((caught) => this.app.unexpected('Loading the site', caught))
-            )
+            this.afterCommit(() => this.showSite(siteId, arrived))
         }
 
         return true
@@ -100,7 +98,7 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
         keys.siteId = this.siteId()
     }
 
-    private async showSite(siteId: number, arrived?: SiteItemType) {
+    private showSite(siteId: number, arrived?: SiteItemType) {
         const token = ++this.pending
 
         this.item = undefined
@@ -112,26 +110,28 @@ export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, S
         this.scope.email = ''
         this.email = ''
 
-        let item: SiteItemType | undefined
-        try {
-            item = arrived?.id === siteId ? arrived : await tutorialService.fetchSiteItem(siteId)
-        } catch (caught) {
-            if (token !== this.pending) {
-                return
+        // Nothing in the flip waits for the site, so the answer is delivered: in a turn
+        // of its own, after any flip in progress, and dropped if the dialog is gone.
+        const answer = arrived?.id === siteId ? Promise.resolve(arrived) : tutorialService.fetchSiteItem(siteId)
+        return this.deliver(
+            answer,
+            (item) => {
+                if (token !== this.pending) {
+                    return
+                }
+                this.item = item
+                this.scope.site = item?.site
+            },
+            async (caught) => {
+                if (token !== this.pending) {
+                    return
+                }
+                // A well-formed id the service does not know, from an old or edited link.
+                LOG.warn(`No site under id=${siteId}`, caught)
+                this.alert('warning', 'Unknown site', `There is no site with id ${siteId} to subscribe to.`)
+                await this.close()
             }
-            // A well-formed id the service does not know, from an old or edited link.
-            LOG.warn(`No site under id=${siteId}`, caught)
-            this.alert('warning', 'Unknown site', `There is no site with id ${siteId} to subscribe to.`)
-            await this.close()
-            return
-        }
-
-        if (token !== this.pending) {
-            return
-        }
-
-        this.item = item
-        this.scope.site = item?.site
+        )
     }
 
     protected async onClose() {
