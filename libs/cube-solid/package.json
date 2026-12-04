@@ -34,13 +34,13 @@
     "prepublishOnly": "node ../../scripts/require-pnpm.mjs"
   },
   "peerDependencies": {
-    "wdc-cube": "workspace:^",
-    "solid-js": "^2.0.0"
+    "solid-js": "^2.0.0",
+    "wdc-cube": "workspace:^"
   },
   "devDependencies": {
     "jsdom": "^30.0.1",
     "solid-js": "^2.0.4",
-    "vitest": "^5.0.5",
+    "vitest": "^5.1.2",
     "wdc-cube": "workspace:*"
   },
   "homepage": "https://github.com/mrcdom/wdc-cube/tree/master/libs/cube-solid#readme",

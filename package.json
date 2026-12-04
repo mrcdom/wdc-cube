@@ -23,10 +23,10 @@
     "verify": "node verify/run.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.4.1",
-    "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2007",
-    "prettier": "3.9.6",
+    "@types/node": "26.6.11",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "prettier": "3.10.2",
     "rimraf": "6.1.4",
     "typescript": "7.0.2"
   }

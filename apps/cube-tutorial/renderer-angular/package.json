@@ -13,13 +13,13 @@
     "test:watch": "ng test --watch"
   },
   "dependencies": {
-    "@angular/cdk": "^22.1.5",
-    "@angular/common": "^22.1.5",
-    "@angular/compiler": "^22.1.5",
-    "@angular/core": "^22.1.5",
-    "@angular/forms": "^22.1.5",
-    "@angular/material": "^22.1.5",
-    "@angular/platform-browser": "^22.1.5",
+    "@angular/cdk": "^22.3.2",
+    "@angular/common": "^22.3.2",
+    "@angular/compiler": "^22.3.2",
+    "@angular/core": "^22.3.2",
+    "@angular/forms": "^22.3.2",
+    "@angular/material": "^22.3.2",
+    "@angular/platform-browser": "^22.3.2",
     "history": "^5.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -28,13 +28,13 @@
     "wdc-cube-tutorial-presentation": "workspace:*"
   },
   "devDependencies": {
-    "@angular/build": "^22.1.7",
-    "@angular/cli": "^22.1.7",
-    "@angular/compiler-cli": "^22.1.5",
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.2",
     "jsdom": "^30.0.1",
-    "sass": "^1.104.0",
+    "sass": "^1.108.2",
     "typescript": "6.0.3",
-    "vitest": "^5.0.5",
+    "vitest": "^5.1.2",
     "zone.js": "~0.16.0"
   }
 }
