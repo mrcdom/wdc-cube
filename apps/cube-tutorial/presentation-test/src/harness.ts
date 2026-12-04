@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { settle, TestHistoryManager, UndoProbe } from 'wdc-cube-test'
 import { initializeRoutes, Places, registerServices } from 'wdc-cube-tutorial-presentation'
-import { MainPresenter, type MainScope } from 'wdc-cube-tutorial-presentation/main'
+import { RootPresenter, type RootScope } from 'wdc-cube-tutorial-presentation/root'
 
 let bootstrapped = false
 
@@ -20,8 +20,8 @@ function bootstrapOnce() {
 export type UnexpectedError = { message: string; error: unknown }
 
 export type Harness = {
-    readonly app: MainPresenter
-    readonly scope: MainScope
+    readonly app: RootPresenter
+    readonly scope: RootScope
     readonly history: TestHistoryManager
     /**
      * Runs pending updates, then fails if the presentation layer reported an
@@ -48,7 +48,7 @@ export async function startTutorial(location = ''): Promise<Harness> {
     bootstrapOnce()
 
     const history = new TestHistoryManager(location)
-    const app = new MainPresenter(history)
+    const app = new RootPresenter(history)
 
     // Every presenter routes `unexpected` up to the application, so wrapping it
     // here catches whatever any of them reports.

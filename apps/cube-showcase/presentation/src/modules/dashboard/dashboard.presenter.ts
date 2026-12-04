@@ -13,7 +13,7 @@ import {
 } from '../../domain'
 import { ShowcaseService } from '../../services'
 import { IssuesKeys } from '../issues/issues.key'
-import type { MainPresenter } from '../main/main.presenter'
+import type { RootPresenter } from '../root.presenter'
 import type { ProjectPresenter } from '../project/project.presenter'
 import { DashboardKeys } from './dashboard.key'
 import { BarScope, DashboardScope, PersonLoadScope, SliceScope, StatScope } from './dashboard.scope'
@@ -42,12 +42,12 @@ const service = ShowcaseService.INSTANCE
  * place — the dashboard does not have to hand anything over, it just names where
  * to go.
  */
-export class DashboardPresenter extends CubePresenter<MainPresenter, DashboardScope> {
+export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
     private owner?: ProjectPresenter
     private projectId?: Id
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new DashboardScope())
     }
 

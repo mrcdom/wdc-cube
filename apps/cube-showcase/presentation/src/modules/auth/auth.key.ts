@@ -1,7 +1,7 @@
-import { MainKeys } from '../main/main.key'
+import { RootKeys } from '../root.key'
 import { ParamIds, Places } from '../RouteConsts'
 
-export class SignInKeys extends MainKeys {
+export class SignInKeys extends RootKeys {
     public override get place() {
         return Places.signIn
     }

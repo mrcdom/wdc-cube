@@ -1,7 +1,7 @@
 import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
 
 import { ShowcaseService } from '../../services'
-import type { MainPresenter } from '../main/main.presenter'
+import type { RootPresenter } from '../root.presenter'
 import { ProjectsKeys } from '../projects/projects.key'
 import { SignInKeys } from './auth.key'
 import { SignInScope } from './auth.scope'
@@ -11,13 +11,13 @@ const LOG = Logger.get('Showcase.SignInPresenter')
 // @Inject
 const service = ShowcaseService.INSTANCE
 
-export class SignInPresenter extends CubePresenter<MainPresenter, SignInScope> {
+export class SignInPresenter extends CubePresenter<RootPresenter, SignInScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
 
     /** Where to go once the reader is through, when they were sent here. */
     private next?: string
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new SignInScope())
     }
 

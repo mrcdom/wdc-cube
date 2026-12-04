@@ -1,5 +1,5 @@
 import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
-import { MainPresenter } from '../main/main.presenter'
+import { RootPresenter } from '../root.presenter'
 import { Places } from '../RouteConsts'
 import { TutorialService, type SiteItemType } from '../../services/TutorialService'
 import { SubstriptionsDetailKeys } from './subscriptions-detail.key'
@@ -13,7 +13,7 @@ const tutorialService = TutorialService.INSTANCE
 const eMailRegExp =
     /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
 
-export class SubscriptionsDetailPresenter extends CubePresenter<MainPresenter, SubscriptionsDetailScope> {
+export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, SubscriptionsDetailScope> {
     private dialogSlot: ScopeSlot = NOOP_VOID
 
     /** The site this dialog is about. Known from the address before its data arrives. */
@@ -28,7 +28,7 @@ export class SubscriptionsDetailPresenter extends CubePresenter<MainPresenter, S
 
     private previousIntent?: FlipIntent
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new SubscriptionsDetailScope())
     }
 

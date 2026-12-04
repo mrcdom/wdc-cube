@@ -10,7 +10,7 @@ import '@spectrum-web-components/theme/spectrum-two/scale-medium.js'
 import { PageHistoryManager } from 'wdc-cube'
 import { onActionError, ViewFactory } from 'wdc-cube-webc'
 import { initializeRoutes, Places, registerServices } from 'wdc-cube-tutorial-presentation'
-import { MainPresenter } from 'wdc-cube-tutorial-presentation/main'
+import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 
 import { registerAllViews } from './modules/ViewCatalog'
 
@@ -23,7 +23,7 @@ onActionError((context, error) => {
 })
 
 async function start() {
-    const presenter = new MainPresenter(new PageHistoryManager(true))
+    const presenter = new RootPresenter(new PageHistoryManager(true))
 
     // The shell is created once and never rebuilt: from here the presenter only
     // says what changed, and each element reads its own scope.

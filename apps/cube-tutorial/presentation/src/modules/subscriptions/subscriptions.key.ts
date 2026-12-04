@@ -1,7 +1,7 @@
 import { Places } from '../RouteConsts'
-import { MainKeys } from '../main/main.key'
+import { RootKeys } from '../root.key'
 
-export class SubstriptionsKeys extends MainKeys {
+export class SubstriptionsKeys extends RootKeys {
     public get place() {
         return Places.subscriptions
     }

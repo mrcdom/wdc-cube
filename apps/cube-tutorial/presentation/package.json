@@ -12,9 +12,9 @@
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./main": {
-      "types": "./lib/modules/main/index.d.ts",
-      "default": "./lib/modules/main/index.js"
+    "./root": {
+      "types": "./lib/modules/index.d.ts",
+      "default": "./lib/modules/index.js"
     },
     "./todo-mvc": {
       "types": "./lib/modules/todo-mvc/index.d.ts",

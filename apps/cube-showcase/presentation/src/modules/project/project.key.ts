@@ -1,5 +1,5 @@
 import type { Id } from '../../domain'
-import { MainKeys } from '../main/main.key'
+import { RootKeys } from '../root.key'
 import { AttrIds, ParamIds, Places } from '../RouteConsts'
 import type { ProjectPresenter } from './project.presenter'
 
@@ -10,7 +10,7 @@ import type { ProjectPresenter } from './project.presenter'
  * they all stand inside `project` — so `projectId` is declared once instead of
  * being copied into four keys classes that happened to agree on the name.
  */
-export class ProjectKeys extends MainKeys {
+export class ProjectKeys extends RootKeys {
     public override get place() {
         return Places.project
     }

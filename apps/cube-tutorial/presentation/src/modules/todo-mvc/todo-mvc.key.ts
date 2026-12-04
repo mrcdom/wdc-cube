@@ -1,5 +1,5 @@
 import { Places } from '../RouteConsts'
-import { MainKeys } from '../main/main.key'
+import { RootKeys } from '../root.key'
 
 /** This file's name prefix - unique in the application. */
 const PREFIX = 'tm'
@@ -17,7 +17,7 @@ export enum ShowingOptions {
 
 const SHOWING: readonly ShowingOptions[] = [ShowingOptions.ALL, ShowingOptions.ACTIVE, ShowingOptions.COMPLETED]
 
-export class TodoMvcKeys extends MainKeys {
+export class TodoMvcKeys extends RootKeys {
     get place() {
         return Places.todos
     }

@@ -4,7 +4,7 @@
 
 import { Logger, CubePresenter, ScopeSlot, FlipIntent, ObservableArray, NOOP_VOID } from 'wdc-cube'
 import { TutorialService, type TodoType } from '../../services/TutorialService'
-import { MainPresenter } from '../main/main.presenter'
+import { RootPresenter } from '../root.presenter'
 import { TodoMvcKeys } from './todo-mvc.key'
 import {
     TodoMvcScope,
@@ -26,7 +26,7 @@ const tutorialService = TutorialService.INSTANCE
 
 // :: Presentation
 
-export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope> {
+export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
 
     private readonly headerScope = new HeaderScope()
@@ -53,7 +53,7 @@ export class TodoMvcPresenter extends CubePresenter<MainPresenter, TodoMvcScope>
     // triggered from within onHeaderSyncInputKeyDown
     private readonly addItem = this.action(this.onAddItem)
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new TodoMvcScope())
 
         this.itemScopes = new ObservableArray<ItemScope>(this.mainScope)

@@ -1,18 +1,18 @@
 import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
-import { MainPresenter } from '../main/main.presenter'
+import { RootPresenter } from '../root.presenter'
 import { RestrictedKeys } from './restricted.key'
 import { RestrictedScope } from './restricted.scope'
 
 const LOG = Logger.get('RestrictedPresenter')
 
-export class RestrictedPresenter extends CubePresenter<MainPresenter, RestrictedScope> {
+export class RestrictedPresenter extends CubePresenter<RootPresenter, RestrictedScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
 
     private readonly detailSlot: ScopeSlot = (scope) => {
         this.scope.detail = scope
     }
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new RestrictedScope())
     }
 

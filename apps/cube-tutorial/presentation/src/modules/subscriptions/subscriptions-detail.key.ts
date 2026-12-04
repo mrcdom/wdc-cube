@@ -1,5 +1,5 @@
 import { Places } from '../RouteConsts'
-import { MainKeys } from '../main/main.key'
+import { RootKeys } from '../root.key'
 import { type SiteItemType } from '../../services/TutorialService'
 
 /** This file's name prefix - unique in the application. */
@@ -15,7 +15,7 @@ const A = {
     item: `${PREFIX}-item`
 } as const
 
-export class SubstriptionsDetailKeys extends MainKeys {
+export class SubstriptionsDetailKeys extends RootKeys {
     get place() {
         return Places.subscriptionsDetail
     }

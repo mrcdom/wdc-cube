@@ -5,7 +5,7 @@ import { ShowcaseService } from '../../services'
 import { CyclesKeys } from '../cycles/cycles.key'
 import { DashboardKeys } from '../dashboard/dashboard.key'
 import { IssuesKeys } from '../issues/issues.key'
-import type { MainPresenter } from '../main/main.presenter'
+import type { RootPresenter } from '../root.presenter'
 import { ProjectsKeys } from '../projects/projects.key'
 import { Places } from '../RouteConsts'
 import { ProjectKeys } from './project.key'
@@ -19,7 +19,7 @@ const service = ShowcaseService.INSTANCE
 /** Which of the three the reader is standing on. */
 type Section = 'dashboard' | 'issues' | 'cycles'
 
-type ProjectKeysConstructor = new (app: MainPresenter) => ProjectKeys
+type ProjectKeysConstructor = new (app: RootPresenter) => ProjectKeys
 
 /**
  * The selected project — the place everything about one project stands inside.
@@ -40,7 +40,7 @@ type ProjectKeysConstructor = new (app: MainPresenter) => ProjectKeys
  * joined below, which leaves the project and the screen's own data in flight
  * together rather than one after the other.
  */
-export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope> {
+export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope> {
     private projectId?: Id
     private section?: Section
 
@@ -49,7 +49,7 @@ export class ProjectPresenter extends CubePresenter<MainPresenter, ProjectScope>
     private record?: Project
     private people: Member[] = []
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new ProjectScope())
     }
 

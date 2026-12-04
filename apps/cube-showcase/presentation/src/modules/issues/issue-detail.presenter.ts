@@ -2,7 +2,7 @@ import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cub
 
 import { PRIORITY_LABELS, STATE_LABELS, type Id, type Issue, type IssuePriority, type IssueState } from '../../domain'
 import { ShowcaseService } from '../../services'
-import type { MainPresenter } from '../main/main.presenter'
+import type { RootPresenter } from '../root.presenter'
 import { IssueDetailKeys } from './issue-detail.key'
 import { IssueDetailScope } from './issue-detail.scope'
 import { IssuesKeys } from './issues.key'
@@ -20,7 +20,7 @@ const service = ShowcaseService.INSTANCE
  * closes it. The list underneath is still the place it was — nothing about it
  * was unmade to put this on top.
  */
-export class IssueDetailPresenter extends CubePresenter<MainPresenter, IssueDetailScope> {
+export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDetailScope> {
     private dialogSlot: ScopeSlot = NOOP_VOID
     private previousIntent?: FlipIntent
     private issue?: Issue
@@ -28,7 +28,7 @@ export class IssueDetailPresenter extends CubePresenter<MainPresenter, IssueDeta
     private issueId?: Id
     private projectId?: string
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new IssueDetailScope())
     }
 

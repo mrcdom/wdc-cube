@@ -1,5 +1,5 @@
 import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
-import { MainPresenter } from '../main/main.presenter'
+import { RootPresenter } from '../root.presenter'
 import { TutorialService, type SiteItemType } from '../../services/TutorialService'
 import { SubstriptionsKeys } from './subscriptions.key'
 import { SubstriptionsDetailKeys } from './subscriptions-detail.key'
@@ -10,11 +10,11 @@ const LOG = Logger.get('SubscriptionsPresenter')
 // @Inject
 const tutorialService = TutorialService.INSTANCE
 
-export class SubscriptionsPresenter extends CubePresenter<MainPresenter, SubscriptionsScope> {
+export class SubscriptionsPresenter extends CubePresenter<RootPresenter, SubscriptionsScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
     private dialogSlot: ScopeSlot = NOOP_VOID
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new SubscriptionsScope())
     }
 

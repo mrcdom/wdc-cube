@@ -3,7 +3,7 @@ import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cub
 import type { Cycle, Id } from '../../domain'
 import { ShowcaseService } from '../../services'
 import { IssuesKeys } from '../issues/issues.key'
-import type { MainPresenter } from '../main/main.presenter'
+import type { RootPresenter } from '../root.presenter'
 import { CyclesKeys } from './cycles.key'
 import { CycleCardScope, CyclesScope } from './cycles.scope'
 
@@ -12,11 +12,11 @@ const LOG = Logger.get('Showcase.CyclesPresenter')
 // @Inject
 const service = ShowcaseService.INSTANCE
 
-export class CyclesPresenter extends CubePresenter<MainPresenter, CyclesScope> {
+export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
     private projectId?: Id
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new CyclesScope())
     }
 

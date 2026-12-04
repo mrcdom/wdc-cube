@@ -4,7 +4,7 @@ import { bootstrapApplication } from '@angular/platform-browser'
 import { PageHistoryManager } from 'wdc-cube'
 import { bindScope, CubeViewSlot } from 'wdc-cube-angular'
 import { initializeRoutes, registerServices } from 'wdc-cube-tutorial-presentation'
-import { MainPresenter } from 'wdc-cube-tutorial-presentation/main'
+import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 
 import { registerAllViews } from './scripts/modules/ViewCatalog'
 
@@ -19,7 +19,7 @@ initializeRoutes()
     template: `<ng-container *cubeViewSlot="rootScope()"></ng-container>`
 })
 export class AppRoot {
-    readonly presenter = new MainPresenter(new PageHistoryManager(true))
+    readonly presenter = new RootPresenter(new PageHistoryManager(true))
 
     // The root scope never changes, but bindScope takes a signal so it can follow
     // one that does — which is what every other view passes it.

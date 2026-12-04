@@ -12,7 +12,7 @@ import {
     type Member
 } from '../../domain'
 import { ShowcaseService } from '../../services'
-import type { MainPresenter } from '../main/main.presenter'
+import type { RootPresenter } from '../root.presenter'
 import type { ProjectPresenter } from '../project/project.presenter'
 import { IssueDetailKeys } from './issue-detail.key'
 import { IssuesKeys, type IssueView } from './issues.key'
@@ -74,7 +74,7 @@ const service = ShowcaseService.INSTANCE
  * action writes it directly. Both then run {@link refresh}, so there is one
  * description of what being here means, not one per way of arriving.
  */
-export class IssuesPresenter extends CubePresenter<MainPresenter, IssuesScope> {
+export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
     private dialogSlot: ScopeSlot = NOOP_VOID
 
@@ -106,7 +106,7 @@ export class IssuesPresenter extends CubePresenter<MainPresenter, IssuesScope> {
      */
     private shownSearch?: string
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new IssuesScope())
     }
 

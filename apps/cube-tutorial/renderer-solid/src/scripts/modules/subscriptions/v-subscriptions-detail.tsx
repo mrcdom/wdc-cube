@@ -5,15 +5,15 @@ import { type JSX } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { SubscriptionsDetailScope } from 'wdc-cube-tutorial-presentation/subscriptions'
 
-import MainCss from '../main/main.module.scss'
+import RootCss from '../root.module.scss'
 import Css from './subscriptions.module.scss'
 
 export function SubscriptionsDetailView(props: ViewProps<SubscriptionsDetailScope>): JSX.Element {
     return (
         <>
-            <Dialog.Title class={MainCss.dialogHeading}>Subscribe</Dialog.Title>
+            <Dialog.Title class={RootCss.dialogHeading}>Subscribe</Dialog.Title>
 
-            <Dialog.Description class={MainCss.dialogText}>
+            <Dialog.Description class={RootCss.dialogText}>
                 To subscribe to this website({props.scope.site}), please enter your email address here. We will send
                 updates occasionally.
             </Dialog.Description>
@@ -29,11 +29,11 @@ export function SubscriptionsDetailView(props: ViewProps<SubscriptionsDetailScop
                 <TextField.Input type="email" autofocus />
             </TextField>
 
-            <div class={MainCss.dialogActions}>
-                <Button class={MainCss.button} onClick={() => props.scope.onClose()}>
+            <div class={RootCss.dialogActions}>
+                <Button class={RootCss.button} onClick={() => props.scope.onClose()}>
                     Cancel
                 </Button>
-                <Button class={MainCss.button} onClick={() => props.scope.onSubscribe()}>
+                <Button class={RootCss.button} onClick={() => props.scope.onSubscribe()}>
                     Subscribe
                 </Button>
             </div>

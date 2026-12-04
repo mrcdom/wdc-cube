@@ -3,7 +3,7 @@ import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cub
 import type { Member, Project } from '../../domain'
 import { ShowcaseService } from '../../services'
 import { DashboardKeys } from '../dashboard/dashboard.key'
-import type { MainPresenter } from '../main/main.presenter'
+import type { RootPresenter } from '../root.presenter'
 import type { ProjectPresenter } from '../project/project.presenter'
 import { ProjectsKeys } from './projects.key'
 import { ProjectCardScope, ProjectsScope } from './projects.scope'
@@ -26,12 +26,12 @@ const service = ShowcaseService.INSTANCE
  * Arriving with nothing selected — straight after signing in, or by link — is
  * the other half of the same rule, and there the sidebar is bare.
  */
-export class ProjectsPresenter extends CubePresenter<MainPresenter, ProjectsScope> {
+export class ProjectsPresenter extends CubePresenter<RootPresenter, ProjectsScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
     private owner?: ProjectPresenter
     private loaded = false
 
-    public constructor(app: MainPresenter) {
+    public constructor(app: RootPresenter) {
         super(app, new ProjectsScope())
     }
 

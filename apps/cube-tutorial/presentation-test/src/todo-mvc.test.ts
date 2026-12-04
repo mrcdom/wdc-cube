@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ScopeUpdateRecorder } from 'wdc-cube-test'
 import { TutorialService } from 'wdc-cube-tutorial-presentation'
-import { MainPresenter } from 'wdc-cube-tutorial-presentation/main'
+import { RootPresenter } from 'wdc-cube-tutorial-presentation/root'
 import { ShowingOptions, TodoMvcScope } from 'wdc-cube-tutorial-presentation/todo-mvc'
 
 import { holdCalls, startTutorial, type Harness } from './harness'
@@ -279,7 +279,7 @@ describe('todo-mvc', () => {
         // Flipping to the place already on screen would redo the composition for nothing.
         it('switches without flipping to itself', async () => {
             harness = await startTutorial('/todos')
-            const flips = vi.spyOn(MainPresenter.prototype, 'flipToIntent')
+            const flips = vi.spyOn(RootPresenter.prototype, 'flipToIntent')
 
             try {
                 await todos(harness).actions.onToggleStress()

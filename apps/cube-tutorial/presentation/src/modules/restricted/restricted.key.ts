@@ -1,7 +1,7 @@
 import { Places } from '../RouteConsts'
-import { MainKeys } from '../main/main.key'
+import { RootKeys } from '../root.key'
 
-export class RestrictedKeys extends MainKeys {
+export class RestrictedKeys extends RootKeys {
     public get place() {
         return Places.restricted
     }
