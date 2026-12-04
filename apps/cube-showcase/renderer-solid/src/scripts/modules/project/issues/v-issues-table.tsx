@@ -1,6 +1,14 @@
-import { createTable, FlexRender, rowSortingFeature, tableFeatures } from '@tanstack/solid-table'
-import type { ColumnDef } from '@tanstack/solid-table'
-import { For, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import {
+    constructTable,
+    rowSortingFeature,
+    tableFeatures,
+    type ColumnDef,
+    type SortingState
+} from '@tanstack/table-core'
+import { flexRender } from '@tanstack/table-core/flex-render'
+import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings'
+import { createMemo, For } from 'solid-js'
 import { IssueRowScope, IssuesScope } from 'wdc-cube-showcase-presentation/issues'
 
 import { PriorityMark, StatePill } from './v-issues'
@@ -23,8 +31,16 @@ import Css from './table.module.scss'
  * them. What it does not do is remember anything, because a sorted table has to
  * be a link you can send, and Back has to undo the sort. Neither is true of a
  * table that keeps its own state.
+ *
+ * It is the framework-agnostic core, `@tanstack/table-core`, rather than
+ * `@tanstack/solid-table`, which has no release for Solid 2 yet. The adapter that
+ * takes its place is a few lines, and it can be because of that same refusal to
+ * remember: a table with no state of its own can be built again from the scope
+ * whenever the rows or the sort move, so there is nothing to keep in step — see
+ * `createIssuesTable` below. Its reactivity is TanStack Store's own, which this
+ * view never subscribes to; Solid tracks the scope, and the scope is enough.
  */
-const features = tableFeatures({ rowSortingFeature })
+const features = tableFeatures({ coreReactivityFeature: storeReactivityBindings(), rowSortingFeature })
 
 const columns: ColumnDef<typeof features, IssueRowScope>[] = [
     {
@@ -66,39 +82,18 @@ const columns: ColumnDef<typeof features, IssueRowScope>[] = [
 ]
 
 export function IssuesTableView(props: { scope: IssuesScope }): JSX.Element {
-    const table = createTable({
-        features,
-        get data() {
-            return props.scope.rows
-        },
-        columns,
-        state: {
-            get sorting() {
-                return props.scope.sortField ? [{ id: props.scope.sortField, desc: props.scope.sortDescending }] : []
-            }
-        },
-        // The rows arrive already sorted and already paged. `manualSorting` is
-        // what stops the library re-sorting the page it was handed, which is not
-        // the same thing as sorting the list. There is no `manualPagination` to
-        // set because pagination was never enabled — in v9 a feature you do not
-        // ask for is not there to be turned off, which is the same thought this
-        // architecture has about state.
-        manualSorting: true,
-        // Sorting is a navigation, so the presenter hears it rather than the
-        // table's own state.
-        onSortingChange: () => undefined
-    })
+    const table = createIssuesTable(props)
 
     return (
         <table class={Css.table}>
             <thead>
-                <For each={table.getHeaderGroups()}>
+                <For each={table().getHeaderGroups()}>
                     {(group) => (
                         <tr>
                             <For each={group.headers}>
                                 {(header) => (
                                     <th
-                                        classList={{
+                                        class={{
                                             [Css.sortable]: header.column.getCanSort(),
                                             [Css.sorted]: props.scope.sortField === header.column.id
                                         }}
@@ -108,7 +103,7 @@ export function IssuesTableView(props: { scope: IssuesScope }): JSX.Element {
                                             }
                                         }}
                                     >
-                                        <FlexRender header={header} />
+                                        <Template of={header.column.columnDef.header} context={header.getContext()} />
                                         <SortMark
                                             active={props.scope.sortField === header.column.id}
                                             descending={props.scope.sortDescending}
@@ -121,13 +116,13 @@ export function IssuesTableView(props: { scope: IssuesScope }): JSX.Element {
                 </For>
             </thead>
             <tbody>
-                <For each={table.getRowModel().rows}>
+                <For each={table().getRowModel().rows}>
                     {(row) => (
                         <tr class={Css.row} onClick={() => row.original.onOpen()}>
                             <For each={row.getAllCells()}>
                                 {(cell) => (
                                     <td>
-                                        <FlexRender cell={cell} />
+                                        <Template of={cell.column.columnDef.cell} context={cell.getContext()} />
                                     </td>
                                 )}
                             </For>
@@ -139,10 +134,52 @@ export function IssuesTableView(props: { scope: IssuesScope }): JSX.Element {
     )
 }
 
+/**
+ * The table, as a value derived from the scope.
+ *
+ * Built again whenever the rows or the sort move, rather than built once and fed
+ * new options: nothing in it is the reader's, so a fresh one is never wrong, and
+ * there is no second copy of the state to reconcile with the first.
+ */
+function createIssuesTable(props: { scope: IssuesScope }) {
+    return createMemo(() =>
+        constructTable({
+            features,
+            columns,
+            data: props.scope.rows,
+            state: { sorting: sortingOf(props.scope) },
+            // The rows arrive already sorted and already paged. `manualSorting` is
+            // what stops the library re-sorting the page it was handed, which is not
+            // the same thing as sorting the list. There is no `manualPagination` to
+            // set because pagination was never enabled — in v9 a feature you do not
+            // ask for is not there to be turned off, which is the same thought this
+            // architecture has about state.
+            manualSorting: true,
+            // Sorting is a navigation, so the presenter hears it rather than the
+            // table's own state.
+            onSortingChange: () => undefined
+        })
+    )
+}
+
+function sortingOf(scope: IssuesScope): SortingState {
+    return scope.sortField ? [{ id: scope.sortField, desc: scope.sortDescending }] : []
+}
+
+/**
+ * A header's or a cell's template, drawn through table-core's `flexRender`: a
+ * string as it is, a function called with its context. Called here, in a
+ * component's body, it runs once, as a component does; whatever it reads, it
+ * reads inside its own JSX, which is what keeps that part live.
+ */
+function Template<TContext extends object>(props: { of: unknown; context: TContext }): JSX.Element {
+    return flexRender(props.of, props.context) as JSX.Element
+}
+
 function SortMark(props: { active: boolean; descending: boolean }): JSX.Element {
     return (
         <svg
-            classList={{ [Css.sortMark]: true, [Css.sortMarkActive]: props.active }}
+            class={{ [Css.sortMark]: true, [Css.sortMarkActive]: props.active }}
             width="12"
             height="12"
             viewBox="0 0 12 12"

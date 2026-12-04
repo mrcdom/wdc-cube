@@ -1,4 +1,5 @@
-import { For, Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import {
     BarScope,
@@ -64,7 +65,7 @@ export function DashboardView(props: ViewProps<DashboardScope>): JSX.Element {
                         <Ring scope={props.scope} />
                     </section>
 
-                    <section classList={{ [Css.panel]: true, [Css.wide]: true }}>
+                    <section class={[Css.panel, Css.wide]}>
                         <h2 class={Css.panelTitle}>Who is carrying what</h2>
                         <p class={Css.panelHint}>Open issues per person.</p>
                         <div class={Css.people}>
@@ -80,7 +81,7 @@ export function DashboardView(props: ViewProps<DashboardScope>): JSX.Element {
 function Stat(props: { scope: StatScope }): JSX.Element {
     return (
         <div
-            classList={{
+            class={{
                 [Css.stat]: true,
                 [Css.statGood]: props.scope.tone === 'good',
                 [Css.statWarn]: props.scope.tone === 'warn'

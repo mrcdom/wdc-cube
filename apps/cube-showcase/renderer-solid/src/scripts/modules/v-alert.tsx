@@ -1,6 +1,6 @@
 import { Button } from '@kobalte/core/button'
 import { Dialog } from '@kobalte/core/dialog'
-import { type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
 import type { AlertSeverity } from 'wdc-cube'
 import type { ViewProps } from 'wdc-cube-solid'
 import { AlertScope } from 'wdc-cube-showcase-presentation/root'
@@ -22,7 +22,7 @@ export function AlertView(props: ViewProps<AlertScope>): JSX.Element {
 
     return (
         // The severity is one colour, set here and read by everything it tints.
-        <div classList={{ [Css.alert]: true, [severity().colour]: true }}>
+        <div class={[Css.alert, severity().colour]}>
             <Dialog.Title class={Css.alertHeading}>
                 <svg
                     class={Css.alertIcon}

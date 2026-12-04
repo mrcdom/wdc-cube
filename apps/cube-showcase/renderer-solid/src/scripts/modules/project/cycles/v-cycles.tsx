@@ -1,4 +1,5 @@
-import { For, Show, type JSX } from 'solid-js'
+import { type JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
 import type { ViewProps } from 'wdc-cube-solid'
 import { CycleCardScope, CyclesScope } from 'wdc-cube-showcase-presentation/cycles'
 
@@ -30,10 +31,7 @@ export function CyclesView(props: ViewProps<CyclesScope>): JSX.Element {
 
 function CycleCard(props: { scope: CycleCardScope }): JSX.Element {
     return (
-        <button
-            classList={{ [Css.card]: true, [Css.cardActive]: props.scope.active }}
-            onClick={() => props.scope.onOpen()}
-        >
+        <button class={{ [Css.card]: true, [Css.cardActive]: props.scope.active }} onClick={() => props.scope.onOpen()}>
             <span class={Css.name}>
                 {props.scope.name}
                 <Show when={props.scope.active}>
