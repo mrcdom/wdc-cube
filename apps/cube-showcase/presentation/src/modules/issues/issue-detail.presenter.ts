@@ -1,6 +1,6 @@
 import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
 
-import { PRIORITY_LABELS, STATE_LABELS, type Issue, type IssuePriority, type IssueState } from '../../domain'
+import { PRIORITY_LABELS, STATE_LABELS, type Id, type Issue, type IssuePriority, type IssueState } from '../../domain'
 import { ShowcaseService } from '../../services'
 import type { MainPresenter } from '../main/main.presenter'
 import { IssueDetailKeys } from './issue-detail.key'
@@ -24,6 +24,8 @@ export class IssueDetailPresenter extends CubePresenter<MainPresenter, IssueDeta
     private dialogSlot: ScopeSlot = NOOP_VOID
     private previousIntent?: FlipIntent
     private issue?: Issue
+    /** The issue the address names, which is the one on show or on its way. */
+    private issueId?: Id
     private projectId?: string
 
     public constructor(app: MainPresenter) {
@@ -42,16 +44,30 @@ export class IssueDetailPresenter extends CubePresenter<MainPresenter, IssueDeta
             }
 
             this.dialogSlot = keys.dialogSlot
-            this.projectId = keys.projectId
 
             this.scope.onClose = this.action(this.onClose)
             this.scope.onChangeState = this.action(this.onChangeState) as unknown as (value: string) => void
             this.scope.onChangePriority = this.action(this.onChangePriority) as unknown as (value: string) => void
 
+            LOG.info('Initialized')
+        }
+
+        // Every arrival, not only the first. This dialog is a place, so a flip
+        // from one issue to another — an address edited with the dialog open, or
+        // a link pasted into the same tab — keeps this presenter and only calls
+        // this again. Reading the issue on initialization alone left the first
+        // one on screen and republished its id over the address just asked for.
+        this.projectId = keys.projectId
+
+        const issueId = keys.issueId ?? keys.issue?.id
+        if (initialization || issueId !== this.issueId) {
+            this.issueId = issueId
+            this.issue = undefined
+            this.scope.loading = true
+            this.scope.error = undefined
+
             // Handed over by the list, or fetched when the reader arrived by URL.
             await this.load(keys)
-
-            LOG.info('Initialized')
         }
 
         this.dialogSlot(this.scope)
@@ -67,7 +83,9 @@ export class IssueDetailPresenter extends CubePresenter<MainPresenter, IssueDeta
      */
     public override publishParameters(intent: FlipIntent): void {
         const keys = new IssueDetailKeys(this.app, intent)
-        keys.issueId = this.issue?.id
+        // The id asked for rather than the record: a load that failed still
+        // leaves the address naming the issue, so a reload tries it again.
+        keys.issueId = this.issueId
     }
 
     private async load(keys: IssueDetailKeys) {
