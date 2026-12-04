@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot } from 'wdc-cube'
 
 import {
     ISSUE_PRIORITIES,
@@ -45,7 +45,8 @@ const service = ShowcaseService.INSTANCE
 export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
     private owner?: ProjectPresenter
-    private projectId?: Id
+    // Journaled: a flip changes it, and a flip that fails puts it back (rule 18 of the skill).
+    private readonly projectId = Scope.property<Id | undefined>(this.scope, undefined)
 
     public constructor(app: RootPresenter) {
         super(app, new DashboardScope())
@@ -60,9 +61,9 @@ export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardSc
             LOG.info('Initialized')
         }
 
-        const moved = this.projectId !== keys.projectId
+        const moved = this.projectId() !== keys.projectId
         if (moved) {
-            this.projectId = keys.projectId
+            this.projectId(keys.projectId)
             // Both, and before the slot: what is handed over has to be a
             // skeleton rather than the previous project's figures, and the
             // previous project's failure is not news about this one. Clearing
@@ -98,7 +99,7 @@ export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardSc
                 this.owner?.whenLoaded(),
                 // Everything, because these are figures about the project and not
                 // about a page of it.
-                service.fetchIssues(this.projectId!, { perPage: 1000 })
+                service.fetchIssues(this.projectId()!, { perPage: 1000 })
             ])
 
             this.scope.projectName = this.owner?.project?.name ?? ''
@@ -218,7 +219,7 @@ export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardSc
     /** Every figure on this page is a link into the list that explains it. */
     private async openIssues(filter: { state?: IssueState; priority?: IssuePriority; assigneeId?: Id }) {
         const keys = new IssuesKeys(this.app)
-        keys.projectId = this.projectId
+        keys.projectId = this.projectId()
         keys.state = filter.state
         keys.priority = filter.priority
         keys.assigneeId = filter.assigneeId

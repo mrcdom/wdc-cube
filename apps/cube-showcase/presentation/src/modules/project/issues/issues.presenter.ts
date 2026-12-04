@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot, untracked } from 'wdc-cube'
 
 import {
     ISSUE_PRIORITIES,
@@ -83,20 +83,23 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
     /**
      * Where this presenter currently is.
      *
-     * Held here rather than read back out of the scope, because it is what
+     * Held apart from what the scope shows, because it is what
      * `publishParameters` hands to the address bar: the URL is derived from
-     * this, and this is what an action or an arrival set.
+     * this, and this is what an action or an arrival set. Journaled, like the
+     * two below: a flip changes them, and a flip that fails puts them back
+     * (rule 18 of the cube skill).
      */
-    private at: Where = { view: 'list', page: 1 }
+    private readonly at = Scope.property<Where>(this.scope, { view: 'list', page: 1 })
 
     /** The last query answered, so an identical re-entry does not refetch. */
-    private lastQuery?: string
+    private readonly lastQuery = Scope.property<string | undefined>(this.scope, undefined)
 
     /**
      * Which request is still allowed to speak.
      *
      * Incremented by every fetch, so an answer that has been overtaken can tell
-     * that it has and keep quiet.
+     * that it has and keep quiet. Private, and never put back by a failed flip,
+     * which would hand the same token out twice.
      */
     private pending = 0
 
@@ -104,7 +107,7 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
      * The search the box was last set to by a request, as opposed to what the
      * reader has typed into it since.
      */
-    private shownSearch?: string
+    private readonly shownSearch = Scope.property<string | undefined>(this.scope, undefined)
 
     public constructor(app: RootPresenter) {
         super(app, new IssuesScope())
@@ -129,7 +132,7 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
             this.bindActions()
         }
 
-        if (this.at.projectId !== keys.projectId) {
+        if (this.at().projectId !== keys.projectId) {
             this.scope.loading = true
         }
 
@@ -169,7 +172,7 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
      * becomes the target, which is when the rows for it are in hand.
      */
     private async go(change: Partial<Where>) {
-        await this.moveTo({ ...this.at, ...change })
+        await this.moveTo({ ...this.at(), ...change })
         this.updateHistory()
     }
 
@@ -222,11 +225,11 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
         }
 
         const signature = JSON.stringify([target.projectId, query])
-        if (signature === this.lastQuery) {
+        if (signature === this.lastQuery()) {
             // The rows already answer for this. Switching between a list and a
             // board is a rearrangement of what is here, so there is nothing to
             // wait for and nothing to fetch.
-            this.at = target
+            this.at(target)
             return
         }
 
@@ -251,8 +254,8 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
             // Recorded only now. Kept before the request, a failure would leave
             // this claiming rows that were never fetched, and coming back to the
             // same filter would skip the retry and show an empty list.
-            this.lastQuery = signature
-            this.at = target
+            this.lastQuery(signature)
+            this.at(target)
 
             // Said again now that the people are here: the assignee filter has
             // names to offer, and the rows have someone to name.
@@ -269,7 +272,7 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
             this.scope.error = caught instanceof Error ? caught.message : 'Could not load the issues.'
             // Back to describing the rows that are actually here. The filter was
             // not applied, so nothing on screen should claim it was.
-            this.showRequest(this.at)
+            this.showRequest(this.at())
         } finally {
             if (token === this.pending) {
                 this.scope.loading = false
@@ -286,8 +289,8 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
         // opening an issue reapplies this place, and so does a failed flip putting
         // it back — and writing the box each time threw away whatever the reader
         // had typed and not yet submitted.
-        if (target.search !== this.shownSearch) {
-            this.shownSearch = target.search
+        if (target.search !== this.shownSearch()) {
+            this.shownSearch(target.search)
             this.scope.search = target.search ?? ''
         }
         this.buildFilters(target)
@@ -409,14 +412,14 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
      */
     public override publishParameters(intent: FlipIntent): void {
         const keys = new IssuesKeys(this.app, intent)
-        keys.view = this.at.view
-        keys.state = this.at.state
-        keys.priority = this.at.priority
-        keys.assigneeId = this.at.assigneeId
-        keys.cycleId = this.at.cycleId
-        keys.search = this.at.search
-        keys.sort = this.at.sort
-        keys.page = this.at.page
+        keys.view = this.at().view
+        keys.state = this.at().state
+        keys.priority = this.at().priority
+        keys.assigneeId = this.at().assigneeId
+        keys.cycleId = this.at().cycleId
+        keys.search = this.at().search
+        keys.sort = this.at().sort
+        keys.page = this.at().page
     }
 
     // ========== ACTIONS ==========
@@ -424,7 +427,7 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
     protected handleSearchChanged(value: string) {
         // Mirrored without an update: a redraw per keystroke would take the caret
         // with it, and the search only becomes a place when it is submitted.
-        this.scope.search = value
+        untracked(() => (this.scope.search = value))
     }
 
     protected async onSearchSubmitted() {
@@ -442,8 +445,8 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
     }
 
     protected async onMovePage(delta: number) {
-        const page = Math.min(Math.max(1, this.at.page + delta), this.scope.pageCount)
-        if (page === this.at.page) {
+        const page = Math.min(Math.max(1, this.at().page + delta), this.scope.pageCount)
+        if (page === this.at().page) {
             return
         }
         await this.go({ page })
@@ -487,14 +490,14 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
      * a sorted table is a link, survives a reload, and Back undoes it.
      */
     protected async onSort(field: string) {
-        const current = this.at.sort
+        const current = this.at().sort
         const sort = current === field ? `-${field}` : current === `-${field}` ? undefined : field
         await this.go({ sort, page: 1 })
     }
 
     protected async onOpenIssue(issue: Issue) {
         const target = new IssueDetailKeys(this.app)
-        target.projectId = this.at.projectId
+        target.projectId = this.at().projectId
         target.issueId = issue.id
         target.issue = issue
         await target.flip()

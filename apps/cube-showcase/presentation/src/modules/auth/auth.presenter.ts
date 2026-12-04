@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot, untracked } from 'wdc-cube'
 
 import { ShowcaseService } from '../../services'
 import type { RootPresenter } from '../root.presenter'
@@ -15,7 +15,7 @@ export class SignInPresenter extends CubePresenter<RootPresenter, SignInScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
 
     /** Where to go once the reader is through, when they were sent here. */
-    private next?: string
+    private readonly next = Scope.property<string | undefined>(this.scope, undefined)
 
     public constructor(app: RootPresenter) {
         super(app, new SignInScope())
@@ -26,7 +26,7 @@ export class SignInPresenter extends CubePresenter<RootPresenter, SignInScope> {
 
         // Read on every arrival, not only the first: a reader who is bounced
         // here twice was going somewhere different the second time.
-        this.next = keys.next
+        this.next(keys.next)
 
         if (initialization) {
             this.parentSlot = keys.parentSlot
@@ -58,13 +58,13 @@ export class SignInPresenter extends CubePresenter<RootPresenter, SignInScope> {
      */
     public override publishParameters(intent: FlipIntent): void {
         const keys = new SignInKeys(this.app, intent)
-        keys.next = this.next
+        keys.next = this.next()
     }
 
     protected handleNameChanged(name: string) {
         // Not an action: it only mirrors what was typed, and redrawing the field
         // on every keystroke is how a field loses its caret.
-        this.scope.name = name
+        untracked(() => (this.scope.name = name))
     }
 
     protected async onSignIn() {
@@ -81,8 +81,9 @@ export class SignInPresenter extends CubePresenter<RootPresenter, SignInScope> {
             const session = await service.signIn(name)
             this.app.applySession(session.member)
 
-            if (this.next) {
-                await this.app.flipToIntentString(this.next)
+            const next = this.next()
+            if (next) {
+                await this.app.flipToIntentString(next)
                 return
             }
 

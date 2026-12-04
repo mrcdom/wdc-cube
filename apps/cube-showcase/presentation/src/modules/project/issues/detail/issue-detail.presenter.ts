@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot } from 'wdc-cube'
 
 import {
     PRIORITY_LABELS,
@@ -30,10 +30,11 @@ const service = ShowcaseService.INSTANCE
 export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDetailScope> {
     private dialogSlot: ScopeSlot = NOOP_VOID
     private previousIntent?: FlipIntent
-    private issue?: Issue
+    // Journaled: a flip changes it, and a flip that fails puts it back (rule 18 of the skill).
+    private readonly issue = Scope.property<Issue | undefined>(this.scope, undefined)
     /** The issue the address names, which is the one on show or on its way. */
-    private issueId?: Id
-    private projectId?: string
+    private readonly issueId = Scope.property<Id | undefined>(this.scope, undefined)
+    private readonly projectId = Scope.property<string | undefined>(this.scope, undefined)
 
     public constructor(app: RootPresenter) {
         super(app, new IssueDetailScope())
@@ -64,12 +65,12 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
         // a link pasted into the same tab — keeps this presenter and only calls
         // this again. Reading the issue on initialization alone left the first
         // one on screen and republished its id over the address just asked for.
-        this.projectId = keys.projectId
+        this.projectId(keys.projectId)
 
         const issueId = keys.issueId ?? keys.issue?.id
-        if (initialization || issueId !== this.issueId) {
-            this.issueId = issueId
-            this.issue = undefined
+        if (initialization || issueId !== this.issueId()) {
+            this.issueId(issueId)
+            this.issue(undefined)
             this.scope.loading = true
             this.scope.error = undefined
 
@@ -92,7 +93,7 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
         const keys = new IssueDetailKeys(this.app, intent)
         // The id asked for rather than the record: a load that failed still
         // leaves the address naming the issue, so a reload tries it again.
-        keys.issueId = this.issueId
+        keys.issueId = this.issueId()
     }
 
     private async load(keys: IssueDetailKeys) {
@@ -123,7 +124,7 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
     }
 
     private apply(issue: Issue) {
-        this.issue = issue
+        this.issue(issue)
         this.scope.reference = issue.reference
         this.scope.title = issue.title
         this.scope.description = issue.description
@@ -144,14 +145,15 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
     }
 
     private async save(changes: Partial<Issue>) {
-        if (!this.issue) {
+        const issue = this.issue()
+        if (!issue) {
             return
         }
 
         this.scope.saving = true
 
         try {
-            this.apply(await service.updateIssue(this.issue.id, changes))
+            this.apply(await service.updateIssue(issue.id, changes))
             const what = changes.state ? STATE_LABELS[changes.state] : PRIORITY_LABELS[changes.priority!]
             this.app.alert('success', 'Saved', `${this.scope.reference} is now ${what}.`)
         } catch (caught) {
@@ -168,7 +170,7 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
         }
 
         const target = new IssuesKeys(this.app)
-        target.projectId = this.projectId
+        target.projectId = this.projectId()
         await target.flip()
     }
 }

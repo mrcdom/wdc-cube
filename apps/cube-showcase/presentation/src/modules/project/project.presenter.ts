@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, Place } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, Place, Scope } from 'wdc-cube'
 
 import type { Id, Member, Project } from '../../domain'
 import { ShowcaseService } from '../../services'
@@ -41,12 +41,16 @@ type ProjectKeysConstructor = new (app: RootPresenter) => ProjectKeys
  * together rather than one after the other.
  */
 export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope> {
-    private projectId?: Id
-    private section?: Section
+    // Journaled rather than private: a flip changes them, and a flip that fails puts
+    // them back (rule 18 of the cube skill). A load still in flight for a project the
+    // failed flip asked for then finds the id changed back, and stays silent.
+    private readonly projectId = Scope.property<Id | undefined>(this.scope, undefined)
+    private readonly section = Scope.property<Section | undefined>(this.scope, undefined)
 
-    private loading: Promise<void> = Promise.resolve()
+    private readonly loading = Scope.property<Promise<void>>(this.scope, Promise.resolve())
+    private readonly record = Scope.property<Project | undefined>(this.scope, undefined)
+    // The workspace's people, fetched once: not the project's, so no flip changes them.
     private peopleRequest?: Promise<Member[]>
-    private record?: Project
     private people: Member[] = []
 
     public constructor(app: RootPresenter) {
@@ -72,23 +76,24 @@ export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope>
             LOG.info('Initialized')
         }
 
-        if (initialization || this.projectId !== keys.projectId) {
-            this.projectId = keys.projectId
-            this.record = undefined
-            this.loading = this.load(keys.projectId)
+        if (initialization || this.projectId() !== keys.projectId) {
+            this.projectId(keys.projectId)
+            this.record(undefined)
+            // The setter hands back the load it replaces, which is not this flip's to await.
+            void this.loading(this.load(keys.projectId))
         }
 
         if (last) {
             // Nothing deeper was named, and a project on its own is not a
             // screen: it opens on its dashboard, or on the picker when there is
             // no project to open.
-            const target: ProjectKeys = this.projectId ? new DashboardKeys(this.app) : new ProjectsKeys(this.app)
-            target.projectId = this.projectId
+            const target: ProjectKeys = this.projectId() ? new DashboardKeys(this.app) : new ProjectsKeys(this.app)
+            target.projectId = this.projectId()
             await target.flip()
             return false
         }
 
-        this.section = sectionOf(intent.place)
+        this.section(sectionOf(intent.place))
         this.showNavigation()
 
         return true
@@ -96,14 +101,14 @@ export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope>
 
     public override publishParameters(intent: FlipIntent): void {
         const keys = new ProjectKeys(this.app, intent)
-        keys.projectId = this.projectId
+        keys.projectId = this.projectId()
     }
 
     // ========== WHAT THE PLACES INSIDE ASK FOR ==========
 
     /** The project's record, once {@link whenLoaded} has settled. */
     public get project(): Project | undefined {
-        return this.record
+        return this.record()
     }
 
     /** Everyone who can be assigned an issue, once {@link whenLoaded} has settled. */
@@ -118,7 +123,7 @@ export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope>
      * which is what keeps the two in flight together.
      */
     public whenLoaded(): Promise<void> {
-        return this.loading
+        return this.loading()
     }
 
     private async load(projectId?: Id) {
@@ -128,12 +133,12 @@ export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope>
                 this.loadPeople()
             ])
 
-            if (this.projectId !== projectId) {
+            if (this.projectId() !== projectId) {
                 // The reader moved to another project while this was in the air.
                 return
             }
 
-            this.record = project
+            this.record(project)
             this.people = members
 
             // Said again, because the project's name only exists now and it is
@@ -165,7 +170,7 @@ export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope>
      * children, so knowing their places is knowing its own shape.
      */
     private showNavigation() {
-        const projectId = this.projectId
+        const projectId = this.projectId()
         if (!projectId) {
             this.app.setNavigation(undefined, [])
             return
@@ -177,10 +182,10 @@ export class ProjectPresenter extends CubePresenter<RootPresenter, ProjectScope>
             await keys.flip()
         }
 
-        this.app.setNavigation(this.record?.name, [
-            this.app.buildNavItem('Dashboard', 'dashboard', this.section === 'dashboard', go(DashboardKeys)),
-            this.app.buildNavItem('Issues', 'issues', this.section === 'issues', go(IssuesKeys)),
-            this.app.buildNavItem('Cycles', 'cycles', this.section === 'cycles', go(CyclesKeys))
+        this.app.setNavigation(this.record()?.name, [
+            this.app.buildNavItem('Dashboard', 'dashboard', this.section() === 'dashboard', go(DashboardKeys)),
+            this.app.buildNavItem('Issues', 'issues', this.section() === 'issues', go(IssuesKeys)),
+            this.app.buildNavItem('Cycles', 'cycles', this.section() === 'cycles', go(CyclesKeys))
         ])
     }
 }

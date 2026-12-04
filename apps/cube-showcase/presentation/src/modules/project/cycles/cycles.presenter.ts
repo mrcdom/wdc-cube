@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot } from 'wdc-cube'
 
 import type { Cycle, Id } from '../../../domain'
 import { ShowcaseService } from '../../../services'
@@ -14,7 +14,8 @@ const service = ShowcaseService.INSTANCE
 
 export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
     private parentSlot: ScopeSlot = NOOP_VOID
-    private projectId?: Id
+    // Journaled: a flip changes it, and a flip that fails puts it back (rule 18 of the skill).
+    private readonly projectId = Scope.property<Id | undefined>(this.scope, undefined)
 
     public constructor(app: RootPresenter) {
         super(app, new CyclesScope())
@@ -28,9 +29,9 @@ export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
             LOG.info('Initialized')
         }
 
-        const moved = this.projectId !== keys.projectId
+        const moved = this.projectId() !== keys.projectId
         if (moved) {
-            this.projectId = keys.projectId
+            this.projectId(keys.projectId)
             // Both, and before the slot: what is handed over has to be a
             // skeleton rather than the previous project's figures, and the
             // previous project's failure is not news about this one. Clearing
@@ -53,8 +54,8 @@ export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
     private async load() {
         try {
             const [cycles, page] = await Promise.all([
-                service.fetchCycles(this.projectId!),
-                service.fetchIssues(this.projectId!, { perPage: 500 })
+                service.fetchCycles(this.projectId()!),
+                service.fetchIssues(this.projectId()!, { perPage: 500 })
             ])
 
             const now = Date.now()
@@ -76,7 +77,7 @@ export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
     }
 
     private buildCard(cycle: Cycle, total: number, done: number, now: number): CycleCardScope {
-        const projectId = this.projectId
+        const projectId = this.projectId()
         const scope = new CycleCardScope()
         scope.identity = cycle.id
         scope.name = cycle.name

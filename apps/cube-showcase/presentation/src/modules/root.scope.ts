@@ -35,7 +35,8 @@ export class RootScope extends Scope {
 
     @observe() body?: Scope
     @observe() dialog?: IDialogScope
-    @observe() alert?: AlertScope
+    // Kept: an alert explains a failure, and a failed flip must not take it back with it.
+    @observe({ kept: true }) alert?: AlertScope
 
     /**
      * Whether the address is currently being sealed.

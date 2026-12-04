@@ -110,6 +110,9 @@ importers:
       vite-plugin-solid:
         specifier: ^2.11.14
         version: 2.11.14(solid-js@1.9.15)(vite@8.3.4(@types/node@26.4.1)(esbuild@0.28.2)(less@4.9.1)(sass@1.104.0))
+      wdc-cube-test:
+        specifier: workspace:*
+        version: link:../../../libs/cube-test
 
   apps/cube-tutorial/presentation:
     dependencies:
