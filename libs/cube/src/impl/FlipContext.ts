@@ -25,6 +25,7 @@ export class FlipContext {
     private __level: number
     private __cycleDetectionMap: Map<string, number>
     private __acceptedPlace?: Place
+    private __restoring = false
 
     public constructor(app: Application, targetIntent: FlipIntent) {
         this.__app = app
@@ -77,6 +78,15 @@ export class FlipContext {
         if (this.__level === atLevel) {
             this.__acceptedPlace = place
         }
+    }
+
+    /**
+     * Whether this attempt has failed and {@link rollback} is putting the source
+     * back. A flip asked for now is not part of this attempt: see
+     * `Application.doFlipToNewPlace`.
+     */
+    public get restoring(): boolean {
+        return this.__restoring
     }
 
     public get level(): number {
@@ -135,6 +145,8 @@ export class FlipContext {
      * error path, and the error the caller sees is the one that started it.
      */
     public async rollback(): Promise<void> {
+        this.__restoring = true
+
         for (const place of this.__sourceIntent.place.path) {
             if (place.id !== -1) {
                 const presenter = this.__presenterMap.get(place.id)
