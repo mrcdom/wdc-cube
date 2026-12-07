@@ -33,6 +33,7 @@ export {
 export { Application } from './impl/Application.js'
 export { Presenter } from './impl/Presenter.js'
 export { CubePresenter } from './impl/CubePresenter.js'
+export { ChildPresenter, type IChildOwner } from './impl/ChildPresenter.js'
 export { ApplicationPresenter } from './impl/ApplicationPresenter.js'
 export { Scope, type ScopeConstructor, type IScope } from './impl/Scope.js'
 export { untracked } from './impl/ScopeJournal.js'

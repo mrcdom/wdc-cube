@@ -15,8 +15,16 @@ import { Application } from './Application.js'
 import { FlipContext } from './FlipContext.js'
 import { Scope } from './Scope.js'
 import { ScopeUpdateManager } from './Presenter.js'
+import { ChildPresenters } from './ChildPresenter.js'
 
-import { type IUpdateManager, type ICubePresenter, type IPresenter, mkAction, deliverAnswer } from './IPresenter.js'
+import {
+    type IDisposable,
+    type IUpdateManager,
+    type ICubePresenter,
+    type IPresenter,
+    mkAction,
+    deliverAnswer
+} from './IPresenter.js'
 import { ActionQueue } from './ActionQueue.js'
 
 const LOG = Logger.get('ApplicationPresenter')
@@ -27,6 +35,8 @@ export class ApplicationPresenter<S extends Scope> extends Application implement
     private readonly __scopeUpdateManager: IUpdateManager
 
     private readonly __beforeScopeUpdateListener: () => void
+
+    private readonly __children = new ChildPresenters()
 
     private __updateCount = 0
 
@@ -52,6 +62,7 @@ export class ApplicationPresenter<S extends Scope> extends Application implement
     }
 
     public override release() {
+        this.__children.release()
         this.__scope.update = NOOP_VOID
         this.__scope.forceUpdate = NOOP_VOID
         this.__scopeUpdateManager.removeOnBeforeScopeUpdateListener(this.__beforeScopeUpdateListener)
@@ -124,6 +135,14 @@ export class ApplicationPresenter<S extends Scope> extends Application implement
 
     public onBeforeScopeUpdate(): void {
         // NOOP
+    }
+
+    /**
+     * Releases `child` - a `ChildPresenter`, which adopts itself - along with this
+     * presenter. Hands back what unties them, for a child released first.
+     */
+    public adopt(child: IDisposable): () => void {
+        return this.__children.adopt(child)
     }
 
     // :: ICubePresenter Api

@@ -89,10 +89,13 @@ Whoever governs the child is the OWNER, not the cube:
   Switching tabs does not switch faces.
 
 The child can be a general-purpose component, hosted by several screens, or dedicated to
-the module itself. The framework does not ship ready-made support for this internal
-composition (it is written by hand, with the template in
-[references/patterns.md](references/patterns.md)), but it is as much a part of the
-architecture as the cube.
+the module itself. It extends `ChildPresenter<Owner, Scope>`, which does what a child
+written by hand had to remember and broke silently when it did not: its scope redraws in
+the owner's cycle, its `action`, `deliver` and `afterCommit` take the owner's turns, and it
+is released with the owner - and by the undo of a failed flip that created it. Which
+children exist and which is active is still written in the owner, with the templates in
+[references/patterns.md](references/patterns.md); it is as much a part of the architecture
+as the cube.
 
 ### From concept to code
 
@@ -108,7 +111,7 @@ architecture as the cube.
 | Identity                       | what `publishParameters` writes; `updateHistory()` updates it                                      |
 | Identity of what is on screen  | the scope object itself; in a list, reconciled by each row's `identity`                            |
 | Where a face's child appears   | `ScopeSlot`: the function the place above hands to the one below to publish its scope              |
-| Segment with its own presenter | Child presenter, created and released by the owner; its scope goes in a field of the owner's scope |
+| Segment with its own presenter | `ChildPresenter<Owner, Scope>`, created by the owner and released with it; its scope is a field of the owner's scope |
 | Typed reading of the intent    | keys class (`*.key.ts`), the only one that knows the parameter names                               |
 
 The rest of the skill is the consequence of this. Almost every defect in a Cube
@@ -376,7 +379,8 @@ More items, organized for review: [references/review-checklist.md](references/re
     - what a failure could not take back - a timer, a subscription, a request whose answer
       would land on a composition that never came to be - waits for the commit:
       `this.afterCommit(() => ...)`. A failed flip drops it; with no flip running it runs at
-      once. A child presenter that leaves is released the same way;
+      once. A child presenter that leaves is released the same way; one the failed flip
+      created is released by its undo (`ChildPresenter` records itself in the journal);
     - a request token is the exception: it only counts up, stays private, and never comes
       back - a token brought back would be handed out twice;
     - what is said to the user (a notice, an alert) is `@observe({ kept: true })`, or it
@@ -416,21 +420,22 @@ The first four take part in the cube (they have a place and fulfil the contract)
 two are children under an owner's responsibility, with no face of their own. The "where it
 lives" column follows the reference organization.
 
-| Kind                | Has a place?    | Draws?           | Where it lives                        | When                                                        |
-| ------------------- | --------------- | ---------------- | ------------------------------------- | ----------------------------------------------------------- |
-| **Screen**          | yes             | yes              | folder at its position in the tree    | the common case                                             |
-| **Concept**         | yes             | no (empty scope) | subject folder, parent of the screens | two sibling screens share state (list and detail)           |
-| **Guard**           | yes             | may not draw     | in the branch it protects             | session, role; redirects and returns `false`                |
-| **Generic**         | yes, in several | yes              | `generic/`                            | the same screen mounted at two exclusive points of the tree |
-| **Component**       | **no**          | yes, a segment   | `components/`                         | segment that several screens host (period selector)         |
-| **Dedicated child** | **no**          | yes, a segment   | owning module's folder                | segment of ONE screen: a tab, a stacked panel, a section    |
+| Kind                | Extends          | Has a place?    | Draws?           | Where it lives                        | When                                                        |
+| ------------------- | ---------------- | --------------- | ---------------- | ------------------------------------- | ----------------------------------------------------------- |
+| **Screen**          | `CubePresenter`  | yes             | yes              | folder at its position in the tree    | the common case                                             |
+| **Concept**         | `CubePresenter`  | yes             | no (empty scope) | subject folder, parent of the screens | two sibling screens share state (list and detail)           |
+| **Guard**           | `CubePresenter`  | yes             | may not draw     | in the branch it protects             | session, role; redirects and returns `false`                |
+| **Generic**         | `CubePresenter`  | yes, in several | yes              | `generic/`                            | the same screen mounted at two exclusive points of the tree |
+| **Component**       | `ChildPresenter` | **no**          | yes, a segment   | `components/`                         | segment that several screens host (period selector)         |
+| **Dedicated child** | `ChildPresenter` | **no**          | yes, a segment   | owning module's folder                | segment of ONE screen: a tab, a stacked panel, a section    |
 
 The question that separates generic from component: **is it a destination?** Generic has a
 place, keys, URL and Back; component and dedicated child have no place - they take care of
 a SEGMENT of the view of whoever is on the face, with their own scope. The owner decides
-their lifecycle, delegates to each one its part of `applyParameters` and
-`publishParameters`, and calls each one's `release`. Which one is active, and in what
-order, is a parameter of the owner.
+their lifecycle and delegates to each one its part of `applyParameters` and
+`publishParameters`. A `ChildPresenter` is released with its owner; the owner releases it
+earlier only when it discards it. Which one is active, and in what order, is a parameter of
+the owner.
 Details and templates for each one in [references/patterns.md](references/patterns.md).
 
 ## Workflows

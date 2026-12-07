@@ -35,7 +35,8 @@ from the environment, not from the code.
 | React component loses keystrokes in the input | Controlled input + asynchronous scope update | Uncontrolled input with `onAfterRender` |
 | List flickers when opening or closing a dialog over it, or on every reload | (1) The owner's `applyParameters` reloads on every pass through the path; (2) the rows are NEW scopes on every load, and the view redoes them; (3) the "loading" veil appears even on a fast response; (4) cancelling the dialog calls `refresh()` | Compare the signature of what is at hand before fetching; `reuseRows` by `identity`; veil with a threshold; only saving notifies. See patterns.md, section 11 |
 | After reloading, a cell shows a value that no longer exists | Row reused without going back to empty: the builder only fills "when there is" | In the builder, clear the field before the `if`; applies to nested scopes |
-| Change in a child scope does not redraw | Child created without `child.update = this.update`, or field without `@observe()` | Bind the update; decorate the field |
+| Change in a child scope does not redraw | Child created without `child.update = this.update`, or field without `@observe()` | Bind the update (a `ChildPresenter` does); decorate the field |
+| A field of a scope subclass does not redraw, or reads `undefined` on the first screen | A wdc-cube build from before the fix in 1.6.0: `@Observable` on a class extending another `@Observable` | Update wdc-cube; then the base can carry `@Observable` again |
 | Change inside an array/object does not redraw | The accessor only sees assignment | Assign a new array, or `update()` by hand |
 
 ## Procedure when nothing in the table matches
