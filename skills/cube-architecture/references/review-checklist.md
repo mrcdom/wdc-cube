@@ -89,7 +89,8 @@ rest is a suggestion.
       (`allowEntry`) receives the intent as an argument.
       *Symptom: a refused link or an old address loses the company/filter it carried.*
 - [ ] Dialog presenter clears the slot in `release()`.
-- [ ] Child scope created by the presenter gets `child.update = this.update`.
+- [ ] Child scope created by the presenter gets `child.update = this.update` (a
+      `ChildPresenter` does it for its own scope).
 - [ ] A reloaded list reuses the row with the same `identity` (`reuseRows`), and the
       builder rewrites ALL the fields, including those of nested cells, bringing back to
       empty what is only filled "when there is". *Symptom: the list flickers on every
@@ -98,10 +99,21 @@ rest is a suggestion.
       it compares the signature of what is at hand and only follows what changed in the
       address. Whoever changes the data calls the owner's `refresh()`; cancelling does not.
       *Symptom: the list behind a dialog flickers when opening or closing it.*
-- [ ] Child presenters (tabs, panels, segments): the owner releases them in its own
-      `release()` and when discarding them, and delegates to each one its part of
-      `applyParameters` and of `publishParameters`. *Symptom: a closed tab's timer or
-      request keeps running; F5 reopens the right tab with the wrong state.*
+- [ ] Child presenters (tabs, panels, segments) extend `ChildPresenter<Owner, Scope>`, and
+      no child is written by hand with `scope.update = owner.update` and
+      `owner.action(this.onX.bind(this))`. *Symptom: the segment does not redraw, or an
+      action of it runs in the middle of a flip and its error goes nowhere.*
+- [ ] A child's actions are `this.action(this.onX)` and its answers `this.deliver(...)` -
+      the child's own, which are dropped once it or its owner is released.
+- [ ] The owner releases a child only when it discards it (`afterCommit(() =>
+      child.release())` during a flip); with the owner, the base releases it. A child's
+      `release()` override releases its own timers and requests and calls `super.release()`.
+      *Symptom: a closed tab's timer or request keeps running.*
+- [ ] The owner delegates to each child its part of `applyParameters` and of
+      `publishParameters`. *Symptom: F5 reopens the right tab with the wrong state.*
+- [ ] The scope of a segment that lives as long as the screen is built by the owner's
+      scope as a `readonly` field and handed to the child; a child that comes and goes
+      builds its own and the owner publishes it in an `@observe()` field.
 - [ ] Which child is active, and in what order, is a parameter of the owner, not a new
       place. *Symptom: switching tabs flips the face - the cube recomposes the path, and
       the segment becomes a destination that makes no sense on its own.*

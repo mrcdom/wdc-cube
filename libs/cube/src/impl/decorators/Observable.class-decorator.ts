@@ -30,6 +30,34 @@ export type ObservedPropertyOptions = {
 
 const COPY_INITIAL_VALUES_ACTION: symbol = Symbol('wdc-cube:initializeValues')
 
+/** Marks the prototype of a class `@Observable` made: where a subclass stops looking. */
+const OBSERVABLE_CLASS: symbol = Symbol('wdc-cube:observable')
+
+/**
+ * The fields a class instruments: its own, and those of the classes it extends up to
+ * the nearest `@Observable` one, which instruments the rest. Base first; a field
+ * declared again lower in the chain takes the place, and the options, of the base's.
+ */
+function ownFields(prototype: GenericObject): FieldMetadata[] {
+    const levels: FieldMetadata[][] = []
+    for (
+        let level: GenericObject | null = prototype;
+        level && level !== Object.prototype && !Object.hasOwn(level, OBSERVABLE_CLASS);
+        level = Reflect.getPrototypeOf(level) as GenericObject | null
+    ) {
+        if (Object.hasOwn(level, Observable.PROPERTY_OBSERVERS_METADATA)) {
+            levels.unshift(level[Observable.PROPERTY_OBSERVERS_METADATA] as FieldMetadata[])
+        }
+    }
+
+    const byKey = new Map<string, FieldMetadata>()
+    for (const field of levels.flat()) {
+        byKey.delete(field.key)
+        byKey.set(field.key, field)
+    }
+    return [...byKey.values()]
+}
+
 /**
  * Makes a scope class report its changes: given the fields `@observe()`
  * catalogued, install whatever accessors that reporting needs.
@@ -63,8 +91,19 @@ export const defaultInstrumentation: ScopeInstrumentation = (prototype, fields) 
 let instrumentation: ScopeInstrumentation = defaultInstrumentation
 let instrumented = false
 
+/**
+ * Makes a scope class report its changes: every `@observe()` field it declares, and
+ * those of the classes it extends up to the nearest one that is `@Observable` itself.
+ *
+ * A chain can carry the decorator at every level - an abstract base included. Each
+ * level instruments its own fields, and puts back the initial values its own
+ * constructor wrote; a field is never instrumented twice along the chain.
+ */
 export function Observable<T extends { new (...args: any[]): object }>(ctor: T) {
-    let init = (prototype: GenericObject, fields: FieldMetadata[]) => {
+    // Known now: field decorators run when the class is defined, before this one.
+    const fields = ownFields(ctor.prototype as GenericObject)
+
+    let init = (prototype: GenericObject) => {
         instrumentation(prototype, fields)
         instrumented = true
 
@@ -103,15 +142,14 @@ export function Observable<T extends { new (...args: any[]): object }>(ctor: T) 
     const observableScopeClass = class extends ctor {
         constructor(...args: any[]) {
             super(...args)
-            const me = this as unknown as GenericObject
-
-            const fields = me[Observable.PROPERTY_OBSERVERS_METADATA] as FieldMetadata[]
-            if (fields) {
-                const copyInitialValues = init(observableScopeClass.prototype as unknown as GenericObject, fields)
+            if (fields.length > 0) {
+                const copyInitialValues = init(observableScopeClass.prototype as unknown as GenericObject)
                 copyInitialValues.call(this)
             }
         }
     }
+
+    Reflect.defineProperty(observableScopeClass.prototype, OBSERVABLE_CLASS, { value: true, enumerable: false })
 
     Reflect.defineProperty(observableScopeClass, 'name', {
         configurable: false,

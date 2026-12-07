@@ -13,9 +13,11 @@ import { Place } from './Place.js'
 import { FlipIntent, ValidParamTypes } from './FlipIntent.js'
 import { Scope } from './Scope.js'
 import { ScopeUpdateManager } from './Presenter.js'
+import { ChildPresenters } from './ChildPresenter.js'
 
 import {
     type ICubePresenter,
+    type IDisposable,
     type IUpdateManager,
     type IPresenter,
     type AlertSeverity,
@@ -42,6 +44,8 @@ export class CubePresenter<A extends Application, S extends Scope> implements IC
     private readonly __updateManager: IUpdateManager
 
     private readonly __beforeScopeUpdateListener: () => void
+
+    private readonly __children = new ChildPresenters()
 
     private __updateCount = 0
 
@@ -84,6 +88,7 @@ export class CubePresenter<A extends Application, S extends Scope> implements IC
 
     public release(): void {
         this.__releasePhase = 1
+        this.__children.release()
         this.__scope.update = NOOP_VOID
         this.__scope.forceUpdate = NOOP_VOID
         this.__updateManager.release()
@@ -169,6 +174,14 @@ export class CubePresenter<A extends Application, S extends Scope> implements IC
 
     public updateHistory(): void {
         this.__app.updateHistory()
+    }
+
+    /**
+     * Releases `child` - a `ChildPresenter`, which adopts itself - along with this
+     * presenter. Hands back what unties them, for a child released first.
+     */
+    public adopt(child: IDisposable): () => void {
+        return this.__children.adopt(child)
     }
 
     /**

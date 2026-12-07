@@ -111,7 +111,9 @@ reports its own mutations the same way. So a presenter usually does not call
 `update()` by hand; it does so for state the decorators cannot see, such as a
 field it deliberately left plain. `@Observable` returns a subclass, which is why
 an instance introspects as `ObservableTodoScope` rather than `TodoScope` —
-`instanceof` still holds.
+`instanceof` still holds. A chain of scope classes can carry `@Observable` at
+every level, an abstract base included: each level instruments the fields it
+declares.
 
 **A failed flip comes back exactly.** When a flip fails, the promise rejects with
 the failure and the composition is what it was before: nothing the attempt did
@@ -147,6 +149,16 @@ presenter is that an action never await another action or a `deliver`: the other
 waits for the turn to end, and the turn waits for it. JavaScript cannot tell
 which code a call came from, so this is a rule rather than a check, and a turn
 that runs long with others waiting is reported.
+
+**A segment of a screen can have a presenter of its own.** A tab, a filter bar or
+a selector extends `ChildPresenter<Owner, Scope>`, with no place: the presenter on
+the face creates it and hands it its part of the work. The base binds the child's
+scope to the owner's redraw cycle; gives it `action`, `deliver` and `afterCommit`
+that take turns like the owner's and are dropped once either is released; sends
+`alert` and `unexpected` to the owner; and releases the child along with the
+owner — or when the failed flip that created it is undone. The child's scope can
+be a `readonly` field of the owner's scope, built with the screen, or built by
+the child and published by the owner.
 
 **`ScopeUtils.bind(scope, source)`** wires every action-shaped name on a scope
 (`onSomething`) to the method of that name on the source, binding it, and warns
@@ -295,12 +307,12 @@ and the timestamp are already in the clear, so the increment is small.
 | Group | What |
 | --- | --- |
 | Navigation | `Place`, `CubeKeys`, `FlipIntent`, `HistoryManager`, `PageHistoryManager`, `HistoryCodec` |
-| Presenters | `Presenter`, `CubePresenter`, `ApplicationPresenter`, `Application` |
+| Presenters | `Presenter`, `CubePresenter`, `ChildPresenter`, `ApplicationPresenter`, `Application` |
 | Scopes | `Scope`, `ObservableArray`, `ScopeUtils`, `@Observable`, `@observe` |
 | Updates | `CallbackManager`, `ScopeUpdateManager` |
 | Views | `createViewRegistry`, `ScopeSlot` |
 | Utilities | `Logger`, `SingletonServices`, `ReflectionUtils`, the `NOOP_*` constants |
-| Types | `IPresenter`, `ICubePresenter`, `IUpdateManager`, `AlertSeverity`, `IScope` |
+| Types | `IPresenter`, `ICubePresenter`, `IChildOwner`, `IUpdateManager`, `AlertSeverity`, `IScope` |
 
 **Deprecated, kept for existing applications:** `CubeBuilder` (`build`,
 `lazyBuild`), `Place.creator` and `Place.UNKNOWN` — the route table and the

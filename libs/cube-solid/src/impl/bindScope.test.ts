@@ -380,3 +380,32 @@ describe('a failed flip', () => {
         expect(seen).toEqual(['carla', 'davi', 'carla'])
     })
 })
+
+@Observable
+abstract class TitledScope extends Scope {
+    @observe() title = 'base'
+}
+
+@Observable
+class TitledListScope extends TitledScope {
+    @observe() count = 1
+}
+
+describe('a chain of @Observable classes', () => {
+    it("wakes the expressions that read a subclass's field and a base's field", () => {
+        const scope = new TitledListScope()
+        const seen: string[] = []
+
+        inRoot(() => {
+            watch(
+                () => `${scope.title}:${scope.count}`,
+                (value) => seen.push(value)
+            )
+        })
+
+        settle(() => (scope.count = 2))
+        settle(() => (scope.title = 'sub'))
+
+        expect(seen).toEqual(['base:1', 'base:2', 'sub:2'])
+    })
+})

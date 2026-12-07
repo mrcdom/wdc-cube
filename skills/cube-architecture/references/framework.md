@@ -66,7 +66,8 @@ decorator plugin in Babel BREAKS it.
   takes the same path.
 - `applyParameters(intent, initialization, last)`: called on each place of the path, from
   the root to the leaf. Returning `false` stops the walk.
-- Commit: whoever is on the new path stays; the rest get `release()`.
+- Commit: whoever is on the new path stays; the rest get `release()`, and with each one
+  the `ChildPresenter`s it owns.
 - Failure: the flip rejects to whoever asked, and the composition is EXACTLY what it was.
   The presenters the attempt created are released; every observed value it changed
   (`@observe`, `Scope.property`, `ObservableArray`) is put back from a journal. No
@@ -154,6 +155,9 @@ the parent IS the leaf, it clears its own body slot (`this.bodySlot(undefined)`)
 - `@Observable` on the class; `@observe()` on the fields the view reads. The accessor
   compares, stores and calls `scope.update(scope)`. An equal value does not trigger.
 - `@Observable` returns a subclass (`ObservableXxxScope`); `instanceof` still holds.
+- A chain of scope classes can carry `@Observable` at every level, an abstract base
+  included: each level instruments the `@observe()` fields it declares, and those of
+  undecorated classes between it and the nearest `@Observable` ancestor.
 - Actions on the scope are plain fields with a placeholder: `Scope.ASYNC_ACTION`,
   `ASYNC_ACTION_STRING/NUMBER/BOOLEAN/DATE`, `ASYNC_ACTION_ONE<T>()`, `_TWO`, `_THREE`, and
   the `SYNC_*` versions. The placeholder is a **no-op** that only logs in debug.
@@ -190,6 +194,10 @@ updates the scope and publishes the history at the end, synchronous or asynchron
 Building it at the binding site makes visible what is guarded and what is not.
 `@action()` is the old form, and still works. `ScopeUtils.bind(scope, source)` binds in
 bulk every `onSomething` to the method of the same name.
+
+A child presenter (`ChildPresenter`) guards its own: `this.action(this.onX)` is bound to
+the child, takes the owner's turns, reports through the owner and is dropped once the
+child or its owner is released. Never `owner.action(this.onX.bind(this))`.
 
 Do not guard the typing mirror (`onNameChanged`): it must not update the URL nor create
 history on every keystroke. Debounce and search stay in the presenter.

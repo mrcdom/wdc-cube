@@ -497,17 +497,83 @@ belongs to the CLASS that publishes it.
 
 The cube composes the skeleton (the places). Inside the view of a presenter that is on a face,
 each visual segment can have its own presenter: a tab, a panel stacked on
-demand, a selector. The child always has at least one scope - looking after a segment is
-why it exists - and the one who governs it is the OWNER:
+demand, a filter bar, a selector. The child always has at least one scope - looking after a
+segment is why it exists - and the one who governs it is the OWNER:
 
-- the owner creates, keeps and releases the child, calling its `release`;
+- the owner creates the child, and decides when it is discarded;
 - the owner delegates to the child its share of `applyParameters` and `publishParameters`;
 - which child is active, and in what order, is a PARAMETER of the owner. It never becomes a path:
   switching tabs or opening a panel does not switch faces.
 
-The framework has no ready-made support for this. The contract below is written in the project.
+### The base class: `ChildPresenter<Owner, Scope>`
 
-### 9.1 The child's contract
+A child extends `ChildPresenter` and passes its owner and its scope to `super`. What a child
+written by hand had to repeat - and broke silently when it forgot - the base does:
+
+| The child...                                                  | Written by hand, it was...                         | Forgotten, it...                         |
+| ------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------- |
+| redraws its scope in the owner's cycle                        | `scope.update = owner.update`                      | does not redraw                          |
+| guards an action with `this.action(this.onX)`                 | `owner.action(this.onX.bind(this))`               | loses the turn and the error reporting   |
+| hands over answers with `this.deliver(...)`                   | `owner.deliver(...)`, plus a check of `isReleased` | writes on a screen that is gone          |
+| has `afterCommit`, `alert`, `unexpected`, `updateHistory`     | the owner's, called through a field                | -                                        |
+| is released along with its owner                              | a loop in the owner's `release()`                  | keeps its timer or request running       |
+| is released by the undo of a failed flip that created it      | not done                                           | survives a composition that never was    |
+
+`isReleased` is true once the child - or its owner - is released, and its actions and answers are
+dropped from then on. A child can own children of its own: it is an owner too. `owner` gives the
+owner, typed, for what is the owner's (`this.owner.app`, `this.owner.flip(...)`).
+
+```ts
+export class FilterPresenter extends ChildPresenter<ReportPresenter, FilterScope> {
+    public constructor(owner: ReportPresenter, private readonly host: FilterHost) {
+        super(owner, owner.scope.filter)                  // the scope the owner's scope built
+        this.scope.onToggle = this.action(this.onToggle)  // bound to the child, in the owner's turns
+        this.scope.onClear = this.action(this.onClear)
+    }
+
+    public show(selection: Selection) { ... }             // the owner draws the state it owns
+
+    protected async onToggle(option: Option) {
+        if (this.limitReached(option)) {
+            this.alert('warning', 'Filters', 'Too many options')
+            return
+        }
+        await this.host.change(toggle(this.host.selection(), option))
+    }
+}
+```
+
+#### Where the child's scope comes from
+
+Both forms work with the same base; what decides is how long the segment lives.
+
+- **Built by the owner's scope, as a `readonly` field - for a segment that lives as long as the
+  screen** (a filter bar, a search box, an export button). Recommended whenever it fits:
+  the scope exists from the screen's first drawing, the view binds to it once, and the field is
+  never replaced - so nothing about it goes through the journal, and there is no assignment of
+  an `@observe()` for a redraw to trip over (see the precautions in 9.4).
+
+  ```ts
+  @Observable
+  export class ReportScope extends Scope {
+      readonly filter = new FilterScope()     // created with the screen, never replaced
+      readonly search = new SearchScope()
+      @observe() rows: RowScope[] = []
+  }
+
+  // in the owner
+  private readonly filter = new FilterPresenter(this, this.filterHost)
+  ```
+
+- **Built by the child - for children that come and go** (tabs, panels stacked on demand). The
+  child creates it (`super(owner, new ItemsTabScope())`) and the owner publishes it in an
+  `@observe()` field of its own scope (`this.scope.tabBody = tab.scope`). That field changes with
+  the flip, so a flip that fails puts back what was on screen.
+
+A scope that has to exist before its child, so that the view can bind early, is the first form;
+one whose existence depends on a parameter is the second.
+
+### 9.1 The child's contract, when it has an identity of its own
 
 ```ts
 /** What a segment's presenter offers its owner. */
@@ -520,13 +586,21 @@ export interface SegmentPresenter<S extends Scope, K> {
     /** Releases whatever needs special handling (timer, subscription, request). */
     release(): void
 }
+
+export class ItemsTabPresenter
+    extends ChildPresenter<OrderPresenter, ItemsTabScope>
+    implements SegmentPresenter<ItemsTabScope, OrderKeys>
+{
+    public constructor(owner: OrderPresenter) {
+        super(owner, new ItemsTabScope())
+    }
+    ...
+}
 ```
 
 - The child receives the **owner's keys**, not a raw intent. The segment's parameters are
   declared in that keys' local table, with its prefix. For the "one name, one owner" rule,
   the one who publishes is the owner: the child only fills in its own part.
-- The child receives the owner's `update` (`scope.update = update`) and runs in the same redraw
-  cycle.
 - If the same kind of segment can appear twice at the same time, its parameters
   need a discriminator (the instance id in the name, or a composite parameter), otherwise
   both instances write to the same name.
@@ -534,7 +608,8 @@ export interface SegmentPresenter<S extends Scope, K> {
   rule 18 of the skill: the owner keeps it where a failed flip puts it back
   (`Scope.property(this.scope, ...)`, replaced and never changed in place), and a child
   that leaves is released only once the flip commits (`this.afterCommit(() =>
-  child.release())`). A failed flip then finds every child it had, alive.
+  child.release())`). A failed flip then finds every child it had, alive; and a child it
+  created, `ChildPresenter` releases through the journal.
 
 ### 9.2 Tabs: one child per tab
 
@@ -563,10 +638,7 @@ export class OrderPresenter extends CubePresenter<RootPresenter, OrderScope> {
         this.tabs().get(this.scope.activeTab)?.publishParameters(keys)
     }
 
-    public override release() {
-        for (const tab of this.tabs().values()) tab.release()
-        super.release()
-    }
+    // No release() override for the tabs: a ChildPresenter is released with its owner.
 
     protected async onSelectTab(tab: Tab) {
         await this.activate(tab, new OrderKeys(this.app))  // same place: no flip
@@ -578,7 +650,7 @@ export class OrderPresenter extends CubePresenter<RootPresenter, OrderScope> {
         let presenter = tabs.get(tab)
         const created = !presenter
         if (!presenter) {
-            presenter = this.createTab(tab)                 // new ItemsTabPresenter(this.app, this.update)
+            presenter = this.createTab(tab)                 // new ItemsTabPresenter(this)
             tabs.set(tab, presenter)
         }
 
@@ -651,41 +723,59 @@ ids, no repeats (or with a discriminator, if repeating is allowed), with a cap.
 
 ### 9.4 The minimal form: a component with no identity of its own
 
-When all of the segment's state derives from the owner, the child does not even need the full contract:
-it receives the `update`, exposes the scope, and notifies the owner through a callback. This is the case for selectors
-hosted by several screens (`components/`).
+When all of the segment's state derives from the owner, the child does not even need the contract
+from 9.1: it exposes the scope, shows what the owner hands it, and tells the owner what the user
+did. This is the case for selectors hosted by several screens (`components/`), and for the
+segments of one screen whose state is the screen's (the filter bar of the example above).
 
 ```ts
-export class PeriodSelectorPresenter {
-    public readonly scope = new PeriodScope()
-
-    public constructor(update: (scope?: Scope) => void, private readonly onChange: (p: Period) => Promise<void>) {
-        this.scope.update = update                       // runs in the cycle of whoever hosts it
-        this.scope.onPick = async (p) => this.onChange(p)
-    }
-
-    public show(period: Period) { this.scope.label = describe(period) }
+/** What the host does with a period the user picked. */
+export interface PeriodHost {
+    change(period: Period): Promise<void>
 }
 
+export class PeriodSelectorPresenter extends ChildPresenter<IChildOwner, PeriodScope> {
+    public constructor(owner: IChildOwner, scope: PeriodScope, private readonly host: PeriodHost) {
+        super(owner, scope)                          // redraws in the cycle of whoever hosts it
+        this.scope.onPick = this.action(this.onPick)
+    }
+
+    public show(period: Period) {
+        this.scope.label = describe(period)          // the same value twice: no redraw
+    }
+
+    protected async onPick(period: Period) {
+        await this.host.change(period)
+    }
+}
+
+// in the owner's scope
+readonly period = new PeriodScope()
+
 // in the owner
-private readonly period = new PeriodSelectorPresenter(this.update, async (p) => {
-    this.period.show(p)
-    await this.apply(p)
+private readonly period = new PeriodSelectorPresenter(this, this.scope.period, {
+    change: async (p) => {
+        this.period.show(p)
+        await this.apply(p)
+    }
 })
-// in initialization, ONCE:
-this.scope.period = this.period.scope
 ```
 
 The period is the OWNER's state: it reads it in `applyParameters`, publishes it in
 `publishParameters` and calls `show()` for the selector to draw. If the selector ever gains
 state of its own that must survive an F5, it moves on to implementing the contract from 9.1.
 
+A hosted component types its owner as `IChildOwner` - any presenter that can own children -
+and states what it needs from the screen in an interface of its own (`PeriodHost`), instead of
+importing the screens that host it.
+
 Two precautions that apply to any child:
 
 - Hand the child's scope to the owner once per instance. Reassigning it on every redraw is
   writing to an `@observe()` inside the update cycle that very write triggered - in Solid
   this has already brought the screen down with `Maximum call stack size exceeded`. For the same reason, `show()`
-  with what is already on screen must be a no-op.
+  with what is already on screen must be a no-op. The scope built by the owner's scope as a
+  `readonly` field rules the first half out.
 - Do not call it "panel": the panel is the visualization; the class is `XxxPresenter` and the view `v-xxx`.
 
 **Where it lives:** a general-purpose child, hosted by several screens, goes in `components/`;

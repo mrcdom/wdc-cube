@@ -29,13 +29,16 @@ export function observe(options?: ObservedPropertyOptions): PropertyDecorator {
         }
 
         const type = Reflect.getMetadata('design:type', target, key)
-        const properties = proto[Observable.PROPERTY_OBSERVERS_METADATA] as FieldMetadata[]
-
         const field: FieldMetadata = { key, type, kept: options?.kept === true }
-        if (properties) {
-            properties.push(field)
+
+        // The class's own list. Read through the prototype chain, a subclass found its
+        // base's list and added its fields to it: the base then instrumented fields that
+        // were not its own, and every class of the chain kept them in a different place.
+        const metadata = Observable.PROPERTY_OBSERVERS_METADATA
+        if (Object.hasOwn(proto, metadata)) {
+            ;(proto[metadata] as FieldMetadata[]).push(field)
         } else {
-            proto[Observable.PROPERTY_OBSERVERS_METADATA] = [field]
+            Reflect.defineProperty(proto, metadata, { value: [field], enumerable: false, configurable: true })
         }
     }
 }
