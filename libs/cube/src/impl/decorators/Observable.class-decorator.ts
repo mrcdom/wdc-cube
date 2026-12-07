@@ -99,7 +99,12 @@ let instrumented = false
  * level instruments its own fields, and puts back the initial values its own
  * constructor wrote; a field is never instrumented twice along the chain.
  */
-export function Observable<T extends { new (...args: any[]): object }>(ctor: T) {
+export function Observable<T extends abstract new (...args: any[]) => object>(ctor: T): T {
+    // Extended as a concrete class: the subclass made here is only ever built through
+    // a concrete class below it when `ctor` is abstract, and the decorated class keeps
+    // its own type - abstract stays abstract.
+    const base = ctor as unknown as new (...args: any[]) => object
+
     // Known now: field decorators run when the class is defined, before this one.
     const fields = ownFields(ctor.prototype as GenericObject)
 
@@ -139,7 +144,7 @@ export function Observable<T extends { new (...args: any[]): object }>(ctor: T) 
         return copyInitialValuesAction
     }
 
-    const observableScopeClass = class extends ctor {
+    const observableScopeClass = class extends base {
         constructor(...args: any[]) {
             super(...args)
             if (fields.length > 0) {
@@ -158,7 +163,7 @@ export function Observable<T extends { new (...args: any[]): object }>(ctor: T) 
         value: `Observable${ctor.name}`
     })
 
-    return observableScopeClass
+    return observableScopeClass as unknown as T
 }
 
 Observable.PROPERTY_OBSERVERS_METADATA = Symbol('wdc-cube:scope_observers')
