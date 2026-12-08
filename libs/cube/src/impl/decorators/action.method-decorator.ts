@@ -23,8 +23,8 @@ import { ActionQueue } from '../ActionQueue.js'
  * ```
  *
  * That form makes it visible at the binding site which handlers are guarded and
- * which are not, and it can guard functions that are not methods of the class
- * itself (`this.action(fn, otherPresenter)`).
+ * which are not, and it can guard a lambda as well as a method
+ * (`this.action(() => ..., 'onSave')`).
  */
 export function action() {
     return function (target: unknown, propertyKey: string, descriptor: PropertyDescriptor) {

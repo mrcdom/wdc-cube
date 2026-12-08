@@ -195,6 +195,11 @@ The order, if you ever need to optimize: first reuse instances (or `ObservableAr
 `this.action(fn)` wraps the function: it catches and reports through `unexpected()`,
 updates the scope and publishes the history at the end, synchronous or asynchronous.
 Building it at the binding site makes visible what is guarded and what is not.
+The action belongs to the presenter that builds it - its turn, its release, its
+`unexpected` - so there is no parameter to hand it to another one: a segment with
+actions of its own is a `ChildPresenter`. A lambda works as well as a method
+(`readonly onReset = this.action(() => ..., 'onReset')`); the second argument names it
+in error reports, since a lambda has no name of its own.
 `@action()` is the old form, and still works. `ScopeUtils.bind(scope, source)` binds in
 bulk every `onSomething` to the method of the same name.
 
