@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, Scope } from 'wdc-cube'
 
 import {
     PRIORITY_LABELS,
@@ -29,7 +29,6 @@ const service = ShowcaseService.INSTANCE
  * was unmade to put this on top.
  */
 export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDetailScope> {
-    private dialogSlot: ScopeSlot = NOOP_VOID
     private previousIntent?: FlipIntent
     /** The project this issue stands in, which knows the people an issue is assigned to. */
     private owner?: ProjectPresenter
@@ -54,7 +53,6 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
                 this.previousIntent = this.app.newFlipIntent(this.app.lastPlace)
             }
 
-            this.dialogSlot = keys.dialogSlot
             this.owner = keys.owner
 
             this.scope.onClose = this.action(this.onClose)
@@ -82,7 +80,7 @@ export class IssueDetailPresenter extends CubePresenter<RootPresenter, IssueDeta
             await this.load(keys)
         }
 
-        this.dialogSlot(this.scope)
+        keys.dialogSlot(this.scope)
         return true
     }
 

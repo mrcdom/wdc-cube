@@ -2,7 +2,7 @@
  * Based on https://todomvc.com/examples/react
  */
 
-import { Logger, CubePresenter, ScopeSlot, FlipIntent, ObservableArray, NOOP_VOID, Scope, untracked } from 'wdc-cube'
+import { Logger, CubePresenter, FlipIntent, ObservableArray, Scope, untracked } from 'wdc-cube'
 import { TutorialService, type TodoType } from '../../services/TutorialService'
 import { RootPresenter } from '../root.presenter'
 import { TodoMvcKeys } from './todo-mvc.key'
@@ -27,8 +27,6 @@ const tutorialService = TutorialService.INSTANCE
 // :: Presentation
 
 export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-
     private readonly headerScope = new HeaderScope()
 
     private readonly mainScope = new MainScope()
@@ -111,13 +109,11 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
     public override async applyParameters(intent: FlipIntent, initialization: boolean): Promise<boolean> {
         const keys = new TodoMvcKeys(this.app, intent)
 
-        // Every call, not only the first: the level above decides where this screen goes,
-        // and a presenter that survives a flip cannot know whether it decided differently.
-        this.parentSlot = keys.parentSlot
-
         // The screen goes up before anything is fetched, so the previous one does not
-        // stay frozen in front while the list loads.
-        this.parentSlot(this.scope)
+        // stay frozen in front while the list loads. The slot is read from the keys on
+        // every call: the level above decides where this screen goes, and a presenter
+        // that survives a flip cannot know whether it decided differently.
+        keys.parentSlot(this.scope)
 
         this.showing(keys.showing)
 

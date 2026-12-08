@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, Scope } from 'wdc-cube'
 
 import type { Cycle, Id } from '../../../domain'
 import { ShowcaseService } from '../../../services'
@@ -14,7 +14,6 @@ const LOG = Logger.get('Showcase.CyclesPresenter')
 const service = ShowcaseService.INSTANCE
 
 export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
     private owner?: ProjectPresenter
     // Journaled: a flip changes it, and a flip that fails puts it back (rule 18 of the skill).
     private readonly projectId = Scope.property<Id | undefined>(this.scope, undefined)
@@ -27,7 +26,6 @@ export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
         const keys = new CyclesKeys(this.app, intent)
 
         if (initialization) {
-            this.parentSlot = keys.parentSlot
             this.owner = keys.owner
             LOG.info('Initialized')
         }
@@ -45,7 +43,7 @@ export class CyclesPresenter extends CubePresenter<RootPresenter, CyclesScope> {
         }
 
         // The slot first, so the skeleton is on screen while the request runs.
-        this.parentSlot(this.scope)
+        keys.parentSlot(this.scope)
 
         if (moved) {
             await this.load()

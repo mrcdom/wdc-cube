@@ -61,8 +61,7 @@ class TodoPresenter extends CubePresenter<RootPresenter, TodoScope> {
             this.scope.actions.onClear = this.action(this.onClear)
         }
 
-        this.parentSlot = keys.parentSlot
-        this.parentSlot(this.scope)
+        keys.parentSlot(this.scope)
         return true
     }
 }

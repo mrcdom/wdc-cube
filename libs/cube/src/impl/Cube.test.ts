@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest'
 
-import { NOOP_VOID } from './utils/EmptyFunctions.js'
 import { ReflectionUtils } from './utils/ReflectionUtils.js'
 import { Place } from './Place.js'
 import { FlipIntent } from './FlipIntent.js'
@@ -169,8 +168,6 @@ class LoginScope extends Scope {
 }
 
 class LoginPresenter extends CubePresenter<TestApplication, LoginScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-
     deepest = false
     initialized = false
 
@@ -189,14 +186,15 @@ class LoginPresenter extends CubePresenter<TestApplication, LoginScope> {
         initialization: boolean,
         deepest: boolean
     ): Promise<boolean> {
+        const parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
+
         if (initialization) {
             this.initialized = true
-            this.parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
         }
 
         this.deepest = deepest
 
-        this.parentSlot(this.scope)
+        parentSlot(this.scope)
 
         return true
     }
@@ -238,8 +236,6 @@ class RestrictedScope extends Scope {
 }
 
 class RestrictedPresenter extends CubePresenter<TestApplication, RestrictedScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-
     deepest = false
     initialized = false
 
@@ -263,6 +259,9 @@ class RestrictedPresenter extends CubePresenter<TestApplication, RestrictedScope
         initialization: boolean,
         deepest: boolean
     ): Promise<boolean> {
+        // Read before this level offers the same name to the one below
+        const parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
+
         // Safe guard agains getting into a restricted area without a valid session
         if (this.app.session.id === 0) {
             const intent = this.app.newFlipIntent(Places.LOGIN)
@@ -272,7 +271,6 @@ class RestrictedPresenter extends CubePresenter<TestApplication, RestrictedScope
 
         if (initialization) {
             this.initialized = true
-            this.parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
         }
 
         this.deepest = deepest
@@ -283,7 +281,7 @@ class RestrictedPresenter extends CubePresenter<TestApplication, RestrictedScope
             intent.setScopeSlot(ATTR_IDs.PARENT, this.contentSlot)
         }
 
-        this.parentSlot(this.scope)
+        parentSlot(this.scope)
 
         return true
     }
@@ -350,8 +348,6 @@ class RestrictedPresenter extends CubePresenter<TestApplication, RestrictedScope
 class CartScope extends Scope {}
 
 class CartPresenter extends CubePresenter<TestApplication, CartScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-
     public initialized = false
     public deepest = false
     public cartId?: number
@@ -370,18 +366,19 @@ class CartPresenter extends CubePresenter<TestApplication, CartScope> {
         initialization: boolean,
         deepest: boolean
     ): Promise<boolean> {
+        const parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
+
         const urlCartId = intent.getParameterAsNumber(PARAM_IDs.CART_ID)
 
         if (initialization) {
             this.initialized = true
-            this.parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
             await this.loadData(urlCartId)
         } else if (urlCartId && this.cartId != urlCartId) {
             await this.loadData(urlCartId)
         }
 
         this.deepest = deepest
-        this.parentSlot(this.scope)
+        parentSlot(this.scope)
 
         return true
     }
@@ -410,8 +407,6 @@ class ProductScope extends Scope {
 }
 
 class ProductPresenter extends CubePresenter<TestApplication, ProductScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-
     public deepest = false
     public initialized = false
     public productId?: number
@@ -430,10 +425,11 @@ class ProductPresenter extends CubePresenter<TestApplication, ProductScope> {
         initialization: boolean,
         deepest: boolean
     ): Promise<boolean> {
+        const parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
+
         const intentProductId = intent.getParameterAsNumber(PARAM_IDs.PRODUCT_ID) || this.productId
         if (initialization) {
             this.initialized = true
-            this.parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
             await this.loadData(intentProductId)
         } else if (intentProductId && intentProductId != this.productId) {
             await this.loadData(intentProductId)
@@ -441,7 +437,7 @@ class ProductPresenter extends CubePresenter<TestApplication, ProductScope> {
 
         this.deepest = deepest
 
-        this.parentSlot(this.scope)
+        parentSlot(this.scope)
 
         return true
     }
@@ -469,8 +465,6 @@ class ProductPresenter extends CubePresenter<TestApplication, ProductScope> {
 class ReceiptScope extends Scope {}
 
 class ReceiptPresenter extends CubePresenter<TestApplication, ReceiptScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-
     public deepest = false
     public initialized = false
 
@@ -488,14 +482,15 @@ class ReceiptPresenter extends CubePresenter<TestApplication, ReceiptScope> {
         initialization: boolean,
         deepest: boolean
     ): Promise<boolean> {
+        const parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
+
         if (initialization) {
             this.initialized = true
-            this.parentSlot = intent.getScopeSlot(ATTR_IDs.PARENT)
         }
 
         this.deepest = deepest
 
-        this.parentSlot(this.scope)
+        parentSlot(this.scope)
 
         return true
     }

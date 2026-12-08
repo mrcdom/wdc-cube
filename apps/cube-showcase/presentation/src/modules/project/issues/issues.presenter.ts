@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot, untracked } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, Scope, untracked } from 'wdc-cube'
 
 import {
     ISSUE_PRIORITIES,
@@ -75,9 +75,6 @@ const service = ShowcaseService.INSTANCE
  * description of what being here means, not one per way of arriving.
  */
 export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-    private dialogSlot: ScopeSlot = NOOP_VOID
-
     private owner?: ProjectPresenter
 
     /**
@@ -126,8 +123,6 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
         }
 
         if (initialization) {
-            this.parentSlot = keys.parentSlot
-            this.dialogSlot = keys.dialogSlot
             this.owner = keys.owner
             this.bindActions()
         }
@@ -138,7 +133,7 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
 
         if (last) {
             // Nothing deeper is open, so whatever the dialog held is gone.
-            this.dialogSlot(undefined)
+            keys.dialogSlot(undefined)
         }
 
         // The slot first, and the requests after. Awaiting them before handing
@@ -146,7 +141,7 @@ export class IssuesPresenter extends CubePresenter<RootPresenter, IssuesScope> {
         // network takes, which is what makes a fast application feel slow: the
         // `loading` flag exists so a view can be drawn before its data, and
         // filling the slot last is what made it unreachable.
-        this.parentSlot(this.scope)
+        keys.parentSlot(this.scope)
 
         // Arriving by URL. The flip writes the address itself once the whole
         // path has run, so this does not ask for it.

@@ -201,7 +201,6 @@ export class OrdersScope extends Scope {
 ```ts
 // orders.presenter.ts
 export class OrdersPresenter extends CubePresenter<RootPresenter, OrdersScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
     // The one piece of state outside the scope: it only ever counts up, and a failed
     // flip must not bring it back, or a late response would pass for a new one (rule 18).
     private pending = 0
@@ -218,8 +217,7 @@ export class OrdersPresenter extends CubePresenter<RootPresenter, OrdersScope> {
             this.scope.onNextPage = this.action(this.onNextPage)
         }
 
-        this.parentSlot = keys.parentSlot      // every trip: the slot is decided above
-        this.parentSlot(this.scope)            // the screen shows up right away
+        keys.parentSlot(this.scope)            // every trip, from the keys: the slot is decided above
 
         // What the address asks for goes into the SCOPE: it is what the view shows, what
         // publishParameters writes back, and what a failed flip puts back (rule 18).
@@ -625,8 +623,7 @@ export class OrderPresenter extends CubePresenter<RootPresenter, OrderScope> {
         if (initialization) {
             this.scope.onSelectTab = this.action(this.onSelectTab)
         }
-        this.parentSlot = keys.parentSlot
-        this.parentSlot(this.scope)
+        keys.parentSlot(this.scope)
 
         await this.activate(keys.tab, keys)          // `tab` is a parameter of the owner, guarded
         return true

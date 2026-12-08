@@ -1,4 +1,4 @@
-import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
+import { Logger, CubePresenter, ScopeSlot, FlipIntent } from 'wdc-cube'
 import { RootPresenter } from '../root.presenter'
 import { RestrictedKeys } from './restricted.key'
 import { RestrictedScope } from './restricted.scope'
@@ -6,8 +6,6 @@ import { RestrictedScope } from './restricted.scope'
 const LOG = Logger.get('RestrictedPresenter')
 
 export class RestrictedPresenter extends CubePresenter<RootPresenter, RestrictedScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-
     private readonly detailSlot: ScopeSlot = (scope) => {
         this.scope.detail = scope
     }
@@ -28,9 +26,9 @@ export class RestrictedPresenter extends CubePresenter<RootPresenter, Restricted
     ): Promise<boolean> {
         const keys = new RestrictedKeys(this.app, intent)
 
-        // Attributes come from the level above, which may change its mind between
-        // flips: read them on every call, not only on initialization.
-        this.parentSlot = keys.parentSlot
+        // Read on every call, since the level above may change its mind between flips,
+        // and before the keys hand the same name to the level below.
+        const parentSlot = keys.parentSlot
 
         if (initialization) {
             LOG.info('Initialized')
@@ -42,7 +40,7 @@ export class RestrictedPresenter extends CubePresenter<RootPresenter, Restricted
             keys.parentSlot = this.detailSlot
         }
 
-        this.parentSlot(this.scope)
+        parentSlot(this.scope)
 
         return true
     }
