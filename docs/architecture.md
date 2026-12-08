@@ -215,6 +215,63 @@ the binding site — rather than decorating the method — makes it visible whic
 handlers are guarded and which are deliberately not, and it can guard functions
 that are not methods of the class at all.
 
+## Child presenters: a segment of a screen
+
+A place is a screen you can address. Inside it, a segment with its own work — a
+filter bar, a tab, a panel, a period selector — can have a presenter of its own,
+without becoming a place. That presenter extends `ChildPresenter<Owner, Scope>`:
+
+```ts
+export class FooterPresenter extends ChildPresenter<IChildOwner, FooterScope> {
+    constructor(owner: IChildOwner, private readonly host: FooterHost) {
+        super(owner, new FooterScope())
+        this.scope.actions.onClearCompleted = this.action(() => this.host.clearCompleted())
+    }
+
+    show(summary: FooterSummary) { /* writes the scope */ }
+}
+
+// in the presenter of the place, the OWNER
+private readonly footer = new FooterPresenter(this, { clearCompleted: ..., showing: ... })
+```
+
+The owner creates the child, decides when it goes, and hands it its part of the
+work. The base class does what a child written by hand had to remember: its scope
+redraws in the owner's cycle; `action` and `deliver` take turns with the owner's
+actions and are dropped once either is released; `alert`, `unexpected` and
+`afterCommit` go through the owner; and the child is released along with the owner,
+or by the undo of a failed flip that created it. A child can own children of its own.
+
+### When to use one
+
+| The segment... | Use |
+| --- | --- |
+| should be reachable by URL, have its own back-button step, or render in a slot chosen by the level above | a **place** |
+| is a few fields and handlers the screen's presenter handles comfortably | the **screen's presenter**, with a nested scope |
+| has handlers, derived state or requests of its own that crowd the screen's presenter | a **child presenter** |
+| is the same component on several screens (a period selector, a search box) | a **child presenter** typed on `IChildOwner`, in `components/` |
+| comes and goes with a parameter of the screen (tabs, panels opened on demand) | a **child presenter** per instance, created and released by the owner |
+
+Two rules decide the shape:
+
+- **What goes in the address is the owner's.** Switching tabs or filters changes a
+  parameter of the screen, never the path. The owner reads it in `applyParameters`,
+  publishes it in `publishParameters`, and either hands it to the child to draw or
+  delegates to the child a part of its keys. A child never reads the intent on its own.
+- **The child's scope lives as long as the segment.** For a segment that lives as long
+  as the screen, the owner's scope builds it as a `readonly` field, so it exists from the
+  first drawing and is never replaced. For one that comes and goes, the child builds it,
+  and the owner publishes it in an `@observe()` field of its own scope. That
+  field changes with the flip, so a flip that fails puts back what was on screen.
+
+In the tutorial, the footer of the to-do list is a child in its minimal form
+([footer.presenter.ts](../apps/cube-tutorial/presentation/src/modules/todo-mvc/footer.presenter.ts)).
+Which items are showing goes in the address, so the screen owns it. The footer
+draws what the screen hands it and reports the clicks through a small `FooterHost`
+interface. The tabs and stacked-panel forms, with their journaled list of children,
+are in pattern 9 of the cube-architecture skill
+([patterns.md](../skills/cube-architecture/references/patterns.md)).
+
 ## Services
 
 `SingletonServices` holds application-wide singletons with a lifecycle:
@@ -400,5 +457,6 @@ work by construction rather than by remembering to handle them.
 | Observable scopes | [Scope.ts](../libs/cube/src/impl/Scope.ts), [decorators/](../libs/cube/src/impl/decorators) |
 | Intents and URL encoding | [FlipIntent.ts](../libs/cube/src/impl/FlipIntent.ts), [Place.ts](../libs/cube/src/impl/Place.ts) |
 | Action guard | [IPresenter.ts](../libs/cube/src/impl/IPresenter.ts) (`mkAction`) |
+| Child presenters | [ChildPresenter.ts](../libs/cube/src/impl/ChildPresenter.ts), [ChildPresenter.test.ts](../libs/cube/src/impl/ChildPresenter.test.ts) |
 | React binding | [ReactFunctionalClass.ts](../libs/cube-react/src/impl/ReactFunctionalClass.ts), [ViewFactory.ts](../libs/cube-react/src/impl/ViewFactory.ts) |
 | A worked example, end to end | [Cube.test.ts](../libs/cube/src/impl/Cube.test.ts) |
