@@ -11,11 +11,11 @@ import {
     HeaderScope,
     MainScope,
     ClockScope,
-    FooterScope,
     ItemScope,
     ShowingOptions,
     type KeyDownEvent
 } from './todo-mvc.scope'
+import { FooterPresenter } from './footer.presenter'
 
 const LOG = Logger.get('TodoMvcPresenter')
 
@@ -35,7 +35,22 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
 
     private readonly clockScope = new ClockScope()
 
-    private readonly footerScope = new FooterScope()
+    /**
+     * The footer has a presenter of its own (a child presenter): it draws what this
+     * screen hands it, and hands back what the reader clicked. Which items are showing
+     * stays this screen's state, since it goes in the address.
+     */
+    private readonly footer = new FooterPresenter(this, {
+        showing: async (option) => {
+            this.showing(option)
+        },
+        clearCompleted: async () => {
+            this.clearCompleted()
+        }
+    })
+
+    /** Which items are showing: a parameter of this screen, journaled (rule 18). */
+    private readonly showing = Scope.property(this.scope, ShowingOptions.ALL)
 
     private readonly itemScopes: ObservableArray<ItemScope>
 
@@ -72,16 +87,10 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
         this.headerScope.actions.onSyncInputKeyDown = this.onHeaderSyncInputKeyDown.bind(this)
         this.headerScope.actions.onToggleAll = this.action(this.onToggleAll)
 
-        this.footerScope.actions.onClearCompleted = this.action(this.onClearCompleted)
-        this.footerScope.actions.onShowAll = this.action(this.onShowAll)
-        this.footerScope.actions.onShowActives = this.action(this.onShowActives)
-        this.footerScope.actions.onShowCompleteds = this.action(this.onShowCompleteds)
-
         this.scope.actions.onToggleStress = this.action(this.onToggleStress)
 
         this.headerScope.update = this.update
         this.mainScope.update = this.update
-        this.footerScope.update = this.update
         this.clockScope.update = this.update
 
         this.scope.header = this.headerScope
@@ -110,7 +119,7 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
         // stay frozen in front while the list loads.
         this.parentSlot(this.scope)
 
-        this.footerScope.showing = keys.showing
+        this.showing(keys.showing)
 
         // Loaded in parallel: nothing below this place needs the list, and waiting here
         // would hold the flip open, so a click meanwhile would publish the old address.
@@ -130,7 +139,7 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
 
     public override publishParameters(intent: FlipIntent): void {
         const keys = new TodoMvcKeys(this.app, intent)
-        keys.showing = this.footerScope.showing
+        keys.showing = this.showing()
         keys.userId = this.userId()
     }
 
@@ -286,23 +295,11 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
         }
     }
 
-    protected async onClearCompleted() {
+    protected clearCompleted() {
         // removeByCriteria drops the items the predicate matches, so this has to
         // match the completed ones. The negation here removed the active items
         // instead, and had done so since the tutorial was first written.
         this.itemScopes.removeByCriteria((item) => item.completed)
-    }
-
-    protected async onShowAll() {
-        this.footerScope.showing = ShowingOptions.ALL
-    }
-
-    protected async onShowActives() {
-        this.footerScope.showing = ShowingOptions.ACTIVE
-    }
-
-    protected async onShowCompleteds() {
-        this.footerScope.showing = ShowingOptions.COMPLETED
     }
 
     protected async onItemToggle(item: ItemScope) {
@@ -384,7 +381,7 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
                     numPendingTasks++
                 }
 
-                switch (this.footerScope.showing) {
+                switch (this.showing()) {
                     case ShowingOptions.ACTIVE:
                         if (!itemScope.completed) {
                             this.mainScope.items.set(numItems++, itemScope)
@@ -403,13 +400,11 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
             this.mainScope.items.length = numItems
         }
 
+        this.footer.show({ pending: numPendingTasks, completed: numCompletedTasks, showing: this.showing() })
+
         if (numCompletedTasks > 0 || numPendingTasks > 0) {
             this.headerScope.allItemsCompleted = numPendingTasks === 0
             this.headerScope.toggleButtonVisible = true
-
-            this.footerScope.count = numPendingTasks
-            this.footerScope.activeTodoWord = numPendingTasks > 1 ? 'items' : 'item'
-            this.footerScope.clearButtonVisible = numCompletedTasks > 0
 
             if (this.mainScope.clock || this.mainScope.items.length > 0) {
                 this.scope.main = this.mainScope
@@ -417,12 +412,10 @@ export class TodoMvcPresenter extends CubePresenter<RootPresenter, TodoMvcScope>
                 this.scope.main = undefined
             }
 
-            this.scope.footer = this.footerScope
+            this.scope.footer = this.footer.scope
         } else {
             this.headerScope.allItemsCompleted = false
             this.headerScope.toggleButtonVisible = false
-            this.footerScope.count = 0
-            this.footerScope.clearButtonVisible = false
             this.mainScope.items.length = 0
             this.scope.main = this.mainScope.clock ? this.mainScope : undefined
             this.scope.footer = undefined
