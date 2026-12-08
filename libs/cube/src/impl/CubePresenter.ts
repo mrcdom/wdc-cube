@@ -19,7 +19,6 @@ import {
     type ICubePresenter,
     type IDisposable,
     type IUpdateManager,
-    type IPresenter,
     type AlertSeverity,
     mkAction,
     deliverAnswer
@@ -127,9 +126,15 @@ export class CubePresenter<A extends Application, S extends Scope> implements IC
 
     public readonly update = this.doUpdate.bind(this)
 
+    /**
+     * Guards `fn` as an action of this presenter, bound to it: one turn at a time with
+     * the rest of the application, its errors reported through `unexpected`, the scope
+     * redrawn and the address refreshed after it, and dropped once this presenter is
+     * released. `name` labels it in error reports - for a lambda, which has none.
+     */
     // oxlint-disable-next-line typescript/no-explicit-any
-    public action<P extends IPresenter, T extends (...args: any[]) => any>(fn: T, owner: P | null = null): T {
-        return mkAction(this, (owner ? fn.bind(owner) : fn.bind(this)) as T)
+    public action<T extends (...args: any[]) => any>(fn: T, name?: string): T {
+        return mkAction(this, fn.bind(this) as T, name)
     }
 
     /**

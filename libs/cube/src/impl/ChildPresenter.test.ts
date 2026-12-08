@@ -107,6 +107,14 @@ class FilterPresenter extends ChildPresenter<ScreenPresenter, FilterScope> {
     public readonly warn = this.action(() => {
         this.alert('warning', 'Filter', 'too many')
     })
+
+    public readonly failsUnnamed = this.action(() => {
+        throw new Error('unnamed')
+    })
+
+    public readonly failsNamed = this.action(() => {
+        throw new Error('named')
+    }, 'onReset')
 }
 
 class TabPresenter extends ChildPresenter<ScreenPresenter, TabScope> {
@@ -242,7 +250,19 @@ describe('a child presenter', () => {
 
         await Promise.resolve(filter.scope.onType('boom'))
 
-        expect(app.log).toEqual(['unexpected: During execution of FilterPresenter.bound onType action'])
+        expect(app.log).toEqual(['unexpected: During execution of FilterPresenter.onType action'])
+    })
+
+    it('names a lambda in the report by the name it was given, or as an action', async () => {
+        const { app, filter } = await atScreen()
+
+        await Promise.resolve(filter.failsNamed())
+        await Promise.resolve(filter.failsUnnamed())
+
+        expect(app.log).toEqual([
+            'unexpected: During execution of FilterPresenter.onReset action',
+            'unexpected: During execution of FilterPresenter.action action'
+        ])
     })
 
     it("gives the alert to the owner's application", async () => {

@@ -198,10 +198,11 @@ export abstract class ChildPresenter<O extends IChildOwner, S extends Scope> imp
      * Guards `fn` as an action of this child, bound to it: one turn at a time with the
      * rest of the application, its errors reported, the owner's scope redrawn and its
      * identity refreshed after it, and dropped once the child or its owner is released.
+     * `name` labels it in error reports - for a lambda, which has none.
      */
     // oxlint-disable-next-line typescript/no-explicit-any
-    public action<T extends (...args: any[]) => any>(fn: T): T {
-        return mkAction(this, fn.bind(this) as T)
+    public action<T extends (...args: any[]) => any>(fn: T, name?: string): T {
+        return mkAction(this, fn.bind(this) as T, name)
     }
 
     /** Applies a service's answer as an action of this child: see `CubePresenter.deliver`. */

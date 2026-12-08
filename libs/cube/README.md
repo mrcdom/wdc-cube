@@ -100,7 +100,9 @@ item.
 method so it catches, reports through `unexpected()`, updates the scope and
 publishes history when it finishes. That means an action never rejects into its
 caller — convenient in a view, and a trap in a test, which should watch
-`unexpected` if it wants failures to be loud. `@action()` is the older decorator
+`unexpected` if it wants failures to be loud. The report names the method; a
+lambda, which has no name, takes one as the second argument
+(`this.action(() => ..., 'onReset')`). `@action()` is the older decorator
 form of the same thing and still works.
 
 **Observed fields mark the scope for you.** `@Observable` on a scope class turns

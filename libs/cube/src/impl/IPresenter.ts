@@ -75,8 +75,13 @@ export interface ICubePresenter extends IPresenter {
 
 /* oxlint-disable typescript/no-explicit-any */
 
-export function mkAction<T extends (...args: any[]) => any>(me: IPresenter, fn: T): T {
-    const fnName = `${me.constructor.name}.${fn.name}`
+/**
+ * Guards `fn` as an action of `me`: `me` is whose turn, release and error reporting the
+ * action goes by. `name` labels it in error reports; without it, the function's own
+ * name, and `action` for a lambda, which has none.
+ */
+export function mkAction<T extends (...args: any[]) => any>(me: IPresenter, fn: T, name?: string): T {
+    const fnName = `${me.constructor.name}.${name ?? (stripBound(fn.name) || 'action')}`
 
     // A turn of its own: it waits for whatever is running - a flip included - and is
     // dropped if its presenter was released meanwhile. See ActionQueue.
@@ -109,6 +114,11 @@ export function deliverAnswer<T>(
             await queue.run(me, name, () => runGuarded(me, name, handle, [caught]))
         }
     )
+}
+
+/** `fn.bind` names the result `bound fn`: the report says what the code says. */
+function stripBound(name: string): string {
+    return name.replace(/^(bound )+/, '')
 }
 
 function runGuarded(me: IPresenter, fnName: string, fn: (...args: any[]) => any, args: any[]) {
