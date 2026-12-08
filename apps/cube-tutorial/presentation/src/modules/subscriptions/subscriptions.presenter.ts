@@ -1,4 +1,4 @@
-import { Logger, CubePresenter, ScopeSlot, FlipIntent, NOOP_VOID } from 'wdc-cube'
+import { Logger, CubePresenter, FlipIntent } from 'wdc-cube'
 import { RootPresenter } from '../root.presenter'
 import { TutorialService, type SiteItemType } from '../../services/TutorialService'
 import { SubscriptionsKeys } from './subscriptions.key'
@@ -11,9 +11,6 @@ const LOG = Logger.get('SubscriptionsPresenter')
 const tutorialService = TutorialService.INSTANCE
 
 export class SubscriptionsPresenter extends CubePresenter<RootPresenter, SubscriptionsScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-    private dialogSlot: ScopeSlot = NOOP_VOID
-
     public constructor(app: RootPresenter) {
         super(app, new SubscriptionsScope())
     }
@@ -30,13 +27,9 @@ export class SubscriptionsPresenter extends CubePresenter<RootPresenter, Subscri
     ): Promise<boolean> {
         const keys = new SubscriptionsKeys(this.app, intent)
 
-        // Attributes come from the level above, which may change its mind between
-        // flips: read them on every call, not only on initialization.
-        this.parentSlot = keys.parentSlot
-        this.dialogSlot = keys.dialogSlot
-
-        // The screen goes up before anything is fetched.
-        this.parentSlot(this.scope)
+        // The screen goes up before anything is fetched. The slots are read from the
+        // keys on every call: the level above may change its mind between flips.
+        keys.parentSlot(this.scope)
 
         if (initialization) {
             this.scope.onItemClicked = this.action(this.onItemClicked)
@@ -57,7 +50,7 @@ export class SubscriptionsPresenter extends CubePresenter<RootPresenter, Subscri
         }
 
         if (last) {
-            this.dialogSlot(undefined)
+            keys.dialogSlot(undefined)
         }
 
         return true

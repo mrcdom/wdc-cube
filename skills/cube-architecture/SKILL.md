@@ -174,7 +174,6 @@ Two consequences to internalize:
 
 ```ts
 export class XxxPresenter extends CubePresenter<RootPresenter, XxxScope> {
-  private parentSlot: ScopeSlot = NOOP_VOID
   private pending = 0
 
   public constructor(app: RootPresenter) {
@@ -189,8 +188,7 @@ export class XxxPresenter extends CubePresenter<RootPresenter, XxxScope> {
       this.scope.onNameChanged = this.handleName.bind(this) // typing mirror: no guard
     }
 
-    this.parentSlot = keys.parentSlot // EVERY trip: attributes come from whoever is above
-    this.parentSlot(this.scope) // the screen appears right away
+    keys.parentSlot(this.scope) // EVERY trip, from the keys (not a field): the slot is decided above
     this.filter = keys.filter // the state that IDENTIFIES the face, read now
     this.page = keys.page
     this.load().catch((caught) => this.app.unexpected('Loading', caught)) // in parallel; the flip ends here
@@ -223,7 +221,7 @@ you when the rule applies to a new case.
    the screen disappears or appears in the wrong place. For references the risk is lower
    (a live ancestor is the same instance for as long as the child lives), but the rule is
    a single one, because re-reading costs nothing and nobody has to decide case by case.
-   Then, `this.parentSlot(this.scope)` comes before the first `await`, otherwise the
+   Then, `keys.parentSlot(this.scope)` comes before the first `await`, otherwise the
    previous screen stays frozen in front during the request. The scope has `loading`
    precisely so the view can be drawn before the data.
 2. **Bind actions inside `if (initialization)`, and bind all of them.** An action declared

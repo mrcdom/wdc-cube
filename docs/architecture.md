@@ -118,8 +118,7 @@ A parent does not know which child will be rendered inside it. It passes a
 keys.parentSlot = this.bodySlot
 
 // child, on EVERY applyParameters - not only on initialization
-this.parentSlot = keys.parentSlot
-this.parentSlot(this.scope)
+keys.parentSlot(this.scope)
 ```
 
 The slot is the one name every level reuses on purpose. Each level fits into the
@@ -128,6 +127,12 @@ for the level below to fit where *it* decides. A presenter that survives a flip 
 know whether the levels above decided differently this time, so it reads its slot on
 every call; kept from initialization only, it publishes into the slot of the previous
 composition and the screen vanishes or lands in the wrong place.
+
+So a slot is not a field of the presenter: it is read from the keys where it is used.
+A level that also offers a slot below reads its own first, into a local, because it
+rewrites the same name. The exception is a slot used outside `applyParameters`
+(`release()` emptying a dialog, say): that one is kept in a field, refreshed on every
+call.
 
 The parent stores whatever scope it receives and renders it in place. This is
 what lets `subscriptions/detail` appear in a *dialog* slot while `todos` appears

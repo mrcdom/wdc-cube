@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, Scope } from 'wdc-cube'
 
 import {
     ISSUE_PRIORITIES,
@@ -43,7 +43,6 @@ const service = ShowcaseService.INSTANCE
  * to go.
  */
 export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
     private owner?: ProjectPresenter
     // Journaled: a flip changes it, and a flip that fails puts it back (rule 18 of the skill).
     private readonly projectId = Scope.property<Id | undefined>(this.scope, undefined)
@@ -56,7 +55,6 @@ export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardSc
         const keys = new DashboardKeys(this.app, intent)
 
         if (initialization) {
-            this.parentSlot = keys.parentSlot
             this.owner = keys.owner
             LOG.info('Initialized')
         }
@@ -80,7 +78,7 @@ export class DashboardPresenter extends CubePresenter<RootPresenter, DashboardSc
         // 315ms here, during which nothing at all moved. The scope has a
         // `loading` flag precisely so a view can be drawn before its data
         // exists; filling the slot last is what made that flag unreachable.
-        this.parentSlot(this.scope)
+        keys.parentSlot(this.scope)
 
         if (moved) {
             await this.load()

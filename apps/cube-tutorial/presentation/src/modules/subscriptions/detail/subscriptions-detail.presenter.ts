@@ -14,6 +14,10 @@ const eMailRegExp =
     /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
 
 export class SubscriptionsDetailPresenter extends CubePresenter<RootPresenter, SubscriptionsDetailScope> {
+    /**
+     * Kept, unlike the slots of the other screens: release() empties the dialog, and
+     * by then there are no keys to read it from. Still refreshed on every call.
+     */
     private dialogSlot: ScopeSlot = NOOP_VOID
 
     /**

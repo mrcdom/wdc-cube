@@ -142,9 +142,12 @@ body; the shell fits into it and offers, under the SAME name, its content area; 
 fits into that area and can offer, again under the same name, a place for what comes
 below it. The child reads the slot - and any other attribute of the intent - on EVERY
 `applyParameters`, and not only on `initialization`, and publishes:
-`this.parentSlot = keys.parentSlot; this.parentSlot(this.scope)`. What decides the slot is
+`keys.parentSlot(this.scope)`. What decides the slot is
 a rule in some presenter above in the composition, and the child that survives a trip
-does not know whether it changed. The parent
+does not know whether it changed. So the slot is not a field of the presenter: it is used
+straight from the keys. A level that also offers a slot below reads its own into a local
+first, since it rewrites the same name; and a slot used outside `applyParameters` (a
+`release()` that empties a dialog) is the one kept in a field, refreshed on every call. The parent
 keeps the received scope in an `@observe()` field and its view draws it with `<ViewSlot>`.
 
 This lets a child appear in the body or in a dialog without knowing where it landed. When

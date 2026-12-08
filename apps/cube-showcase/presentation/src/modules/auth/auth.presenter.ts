@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, Scope, ScopeSlot, untracked } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger, Scope, untracked } from 'wdc-cube'
 
 import { ShowcaseService } from '../../services'
 import type { RootPresenter } from '../root.presenter'
@@ -12,8 +12,6 @@ const LOG = Logger.get('Showcase.SignInPresenter')
 const service = ShowcaseService.INSTANCE
 
 export class SignInPresenter extends CubePresenter<RootPresenter, SignInScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
-
     /** Where to go once the reader is through, when they were sent here. */
     private readonly next = Scope.property<string | undefined>(this.scope, undefined)
 
@@ -29,8 +27,6 @@ export class SignInPresenter extends CubePresenter<RootPresenter, SignInScope> {
         this.next(keys.next)
 
         if (initialization) {
-            this.parentSlot = keys.parentSlot
-
             // The door has no sidebar to offer.
             this.app.setNavigation(undefined, [])
 
@@ -44,7 +40,7 @@ export class SignInPresenter extends CubePresenter<RootPresenter, SignInScope> {
             LOG.info('Initialized')
         }
 
-        this.parentSlot(this.scope)
+        keys.parentSlot(this.scope)
         return true
     }
 

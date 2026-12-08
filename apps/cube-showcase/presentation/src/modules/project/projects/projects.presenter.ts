@@ -1,4 +1,4 @@
-import { CubePresenter, FlipIntent, Logger, NOOP_VOID, ScopeSlot } from 'wdc-cube'
+import { CubePresenter, FlipIntent, Logger } from 'wdc-cube'
 
 import type { Project } from '../../../domain'
 import { ShowcaseService } from '../../../services'
@@ -27,7 +27,6 @@ const service = ShowcaseService.INSTANCE
  * the other half of the same rule, and there the sidebar is bare.
  */
 export class ProjectsPresenter extends CubePresenter<RootPresenter, ProjectsScope> {
-    private parentSlot: ScopeSlot = NOOP_VOID
     private owner?: ProjectPresenter
     private loaded = false
 
@@ -39,13 +38,12 @@ export class ProjectsPresenter extends CubePresenter<RootPresenter, ProjectsScop
         const keys = new ProjectsKeys(this.app, intent)
 
         if (initialization) {
-            this.parentSlot = keys.parentSlot
             this.owner = keys.owner
             LOG.info('Initialized')
         }
 
         // The slot first, so the cards' skeleton is on screen while they load.
-        this.parentSlot(this.scope)
+        keys.parentSlot(this.scope)
 
         if (!this.loaded) {
             this.loaded = true
