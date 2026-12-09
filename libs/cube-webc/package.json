@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mrcdom/wdc-cube.git",
+    "url": "git+https://github.com/mrcdom/wdc-cube-typescript.git",
     "directory": "libs/cube-webc"
   },
   "type": "module",
@@ -31,9 +31,9 @@
     "typecheck": "tsc -b",
     "prepublishOnly": "node ../../scripts/require-pnpm.mjs"
   },
-  "homepage": "https://github.com/mrcdom/wdc-cube/tree/master/libs/cube-webc#readme",
+  "homepage": "https://github.com/mrcdom/wdc-cube-typescript/tree/master/libs/cube-webc#readme",
   "bugs": {
-    "url": "https://github.com/mrcdom/wdc-cube/issues"
+    "url": "https://github.com/mrcdom/wdc-cube-typescript/issues"
   },
   "keywords": [
     "cube",

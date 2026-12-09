@@ -3,7 +3,7 @@
  * Licensed under the MIT License. See LICENSE in the project root.
  *
  * Author: Marcelo Domingos
- * Source: https://github.com/mrcdom/wdc-cube
+ * Source: https://github.com/mrcdom/wdc-cube-typescript
  */
 
 import type { Scope, ScopeConstructor } from './Scope.js'

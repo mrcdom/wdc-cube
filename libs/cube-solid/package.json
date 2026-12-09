@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mrcdom/wdc-cube.git",
+    "url": "git+https://github.com/mrcdom/wdc-cube-typescript.git",
     "directory": "libs/cube-solid"
   },
   "type": "module",
@@ -43,9 +43,9 @@
     "vitest": "^5.1.2",
     "wdc-cube": "workspace:*"
   },
-  "homepage": "https://github.com/mrcdom/wdc-cube/tree/master/libs/cube-solid#readme",
+  "homepage": "https://github.com/mrcdom/wdc-cube-typescript/tree/master/libs/cube-solid#readme",
   "bugs": {
-    "url": "https://github.com/mrcdom/wdc-cube/issues"
+    "url": "https://github.com/mrcdom/wdc-cube-typescript/issues"
   },
   "keywords": [
     "cube",
