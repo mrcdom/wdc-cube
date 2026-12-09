@@ -44,7 +44,7 @@ jobs:
       - run: pnpm --filter wdc-cube-showcase-renderer-solid run build
         env:
           # A project site lives under the repository's name.
-          PUBLIC_BASE_PATH: /wdc-cube/
+          PUBLIC_BASE_PATH: /wdc-cube-typescript/
 
       - uses: actions/upload-pages-artifact@v5
         with:

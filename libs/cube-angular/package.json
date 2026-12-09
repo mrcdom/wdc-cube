@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mrcdom/wdc-cube.git",
+    "url": "git+https://github.com/mrcdom/wdc-cube-typescript.git",
     "directory": "libs/cube-angular"
   },
   "type": "module",
@@ -39,9 +39,9 @@
     "wdc-cube": "workspace:*",
     "zone.js": "~0.16.0"
   },
-  "homepage": "https://github.com/mrcdom/wdc-cube/tree/master/libs/cube-angular#readme",
+  "homepage": "https://github.com/mrcdom/wdc-cube-typescript/tree/master/libs/cube-angular#readme",
   "bugs": {
-    "url": "https://github.com/mrcdom/wdc-cube/issues"
+    "url": "https://github.com/mrcdom/wdc-cube-typescript/issues"
   },
   "keywords": [
     "cube",

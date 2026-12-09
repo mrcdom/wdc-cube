@@ -141,7 +141,7 @@ Before writing, find out three things. They change from project to project.
    over this skill's templates, and they also break silently when ignored.
 
 The canonical framework documentation is in the `wdc-cube` repository
-(github.com/mrcdom/wdc-cube): `docs/architecture.md`, the
+(github.com/mrcdom/wdc-cube-typescript): `docs/architecture.md`, the
 README of each `libs/*`, and two complete examples - `apps/cube-tutorial` (the basics,
 drawn in four technologies) and `apps/cube-showcase` (the real case: list with filters,
 dashboard, dialogs as places). When the question is "does the framework allow X?", the

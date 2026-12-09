@@ -104,8 +104,8 @@ const jitter = () => delay(120 + Math.random() * 220)
  * The endpoints, rooted wherever the application was deployed.
  *
  * A path written as `/api/session` is absolute, and absolute is wrong as soon as
- * the application does not live at the root: served from `/wdc-cube/`, the page
- * asks for `/wdc-cube/api/session` and a handler matching `/api/session` never
+ * the application does not live at the root: served from `/wdc-cube-typescript/`, the page
+ * asks for `/wdc-cube-typescript/api/session` and a handler matching `/api/session` never
  * fires — the request goes to the network and comes back as the page's own HTML.
  * Which is exactly what happened the first time this was built for GitHub Pages.
  */

@@ -12,9 +12,9 @@ import { buildHandlers } from './handlers'
  * The base path is the caller's to give, and it is the only thing a renderer
  * contributes to having a backend. Everything here follows from it: the worker
  * script has to come from the application's own origin, and the endpoints have
- * to be rooted where the application is. Deployed under `/wdc-cube/`, a handler
+ * to be rooted where the application is. Deployed under `/wdc-cube-typescript/`, a handler
  * written as `/api/session` never fires — the page asks for
- * `/wdc-cube/api/session`, the request goes to the network, and what comes back
+ * `/wdc-cube-typescript/api/session`, the request goes to the network, and what comes back
  * is the page's own HTML.
  */
 export async function startFakeApi(base = '/'): Promise<void> {
